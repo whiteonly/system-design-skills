@@ -93,7 +93,7 @@ Load only what the question needs.
 |---|---|
 | `references/availability-and-slos.md` | nines, serial/parallel maths, why redundancy underdelivers, SLI/SLO/SLA, error budget policy, durability |
 | `references/redundancy-and-failover.md` | single points of failure, N+1, active-active/passive, failover steps, split brain, cells, shuffle sharding |
-| `references/failure-detection.md` | heartbeats, phi accrual, SWIM, leases and fencing, health probe design, gray failure, default timers |
+| `references/failure-detection.md` | heartbeats, phi accrual, SWIM, gossip choice and sizing, leases and fencing, health probe design, gray failure, default timers |
 | `references/timeouts-and-retries.md` | choosing timeouts, deadlines, which errors to retry, backoff, jitter, retry budgets, hedging |
 | `references/circuit-breakers-and-bulkheads.md` | breaker code, tuning and scope, concurrency isolation, fallbacks |
 | `references/overload-control.md` | load shedding, adaptive concurrency, queue sizing, back pressure, degradation levels |

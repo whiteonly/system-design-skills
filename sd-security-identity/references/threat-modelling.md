@@ -47,6 +47,15 @@ A useful session takes 60 to 90 minutes with an engineer who knows the system, s
 
 Alternatives: **LINDDUN** for privacy threats, **attack trees** for one valuable goal ("withdraw funds without the owner"), **PASTA** for a heavier risk-led process, **MITRE ATT&CK** to check detection coverage rather than design.
 
+### Inventory the attack surface first
+
+A threat model covers only what is on the diagram, and teams draw the login page and the public API. A [2026 glossary for engineers](https://newsletter.systemdesign.one/p/cybersecurity-fundamentals) (public part) lists what they forget: webhooks and third-party callbacks, upload flows, background jobs, message queues, and old features that nobody remembers. The surface grows a little each sprint, so no single review sees it happen.
+
+Keep a list with one line per entry point: route or topic, who can reach it, authentication, data touched, owner, last used. Generate it where you can (gateway routes, DNS zone, load balancer listeners, queue subscriptions, OAuth clients), and compare it monthly with traffic logs.
+- **In the logs but not on the list**: an unknown door. Find an owner this week.
+- **On the list, no traffic for 90 days**: delete it. Removal is the only control that needs no maintenance.
+- **New line in a release**: the trigger for a short threat model.
+
 ### Worked example: file upload and share
 
 Flow: browser -> API -> object store -> scanner -> share link -> anonymous viewer.

@@ -1,6 +1,6 @@
-# Sources (118 links)
+# Sources (121 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-101
 
@@ -171,3 +171,14 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Hilbert curve](https://en.wikipedia.org/wiki/Hilbert_curve)
 - [www.myweb1.com](http://www.myweb1.com/)
 - [www.myweb2.com](http://www.myweb2.com/)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [How Google Search Works](https://newsletter.systemdesign.one/p/search-engine-architecture)
+- [How Uber Computes ETA at Half a Million Requests per Second](https://newsletter.systemdesign.one/p/uber-eta)
+- [How Uber Finds Nearby Drivers at 1 Million Requests per Second](https://newsletter.systemdesign.one/p/how-does-uber-find-nearby-drivers) (public part only)

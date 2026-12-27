@@ -1,6 +1,6 @@
-# Sources (91 links)
+# Sources (96 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -149,3 +149,19 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [SQL vs NoSQL differences](https://www.sitepoint.com/sql-vs-nosql-differences/)
 - [Apache Cassandra](https://cassandra.apache.org)
 - [Amazon DynamoDB](https://aws.amazon.com/dynamodb)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [How Cloudflare Was Able to Support 55 Million Requests per Second With Only 15 Postgres Clusters](https://newsletter.systemdesign.one/p/postgresql-scalability)
+- [This Is How Quora Shards MySQL to Handle 13+ Terabytes](https://newsletter.systemdesign.one/p/mysql-sharding)
+- [Tumblr Shares Database Migration Strategy With 60+ Billion Rows](https://newsletter.systemdesign.one/p/how-to-migrate-a-mysql-database)
+- [How YouTube Was Able to Support 2.49 Billion Users With MySQL](https://newsletter.systemdesign.one/p/vitess-mysql)
+
+### System design fundamentals
+
+- [Consistent Hashing](https://systemdesign.one/consistent-hashing-explained/)

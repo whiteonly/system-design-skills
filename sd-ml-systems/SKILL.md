@@ -1,6 +1,6 @@
 ---
 name: sd-ml-systems
-description: "Design, review and debug machine learning and LLM systems end to end: framing, metrics, labels, leakage, features, training, serving, drift, fairness. Covers recommendation, ranking, fraud, forecasting, moderation, vision, NLP, RAG, agents, guardrails. Use for 'suggest items to users', 'model was great offline but fails live', 'chatbot over our docs', 'how often to retrain', 'cut our LLM bill', or ML design interviews. For search engines and data platforms use sd-search-geo-bigdata; for general interview method, sd-interview."
+description: "Design, review and debug ML, LLM and AI agent systems: framing, metrics, labels, leakage, features, training, serving, drift. Covers recommendation, ranking, fraud, forecasting, moderation, vision, RAG, agents, MCP, prompts, context, evals, guardrails, fine-tuning, inference, AI coding tools. Use for 'suggest items to users', 'great offline but fails live', 'chatbot over our docs', 'my agent loops or forgets', 'cut our LLM bill', or ML design interviews. For search engines and data platforms use sd-search-geo-bigdata; for interview method, sd-interview."
 ---
 
 # ML system design
@@ -109,12 +109,20 @@ Never let one agent combine private data, untrusted content and an outbound chan
 | [fraud-and-moderation.md](references/fraud-and-moderation.md) | Fraud, fake accounts, content safety, review queues |
 | [forecasting-vision-nlp.md](references/forecasting-vision-nlp.md) | Demand, arrival times, pricing, images, OCR, text, speech, clustering |
 | [llm-internals.md](references/llm-internals.md) | How LLMs are trained and served, AI timeline, DeepSeek, KV cache, GPU sizing, self-host or API |
-| [llm-applications.md](references/llm-applications.md) | RAG, agents, tools, memory, evaluation, cost, prompt injection, open stack |
+| [llm-applications.md](references/llm-applications.md) | Start here for any LLM feature: overview of RAG, agents, tools, evaluation, cost, prompt injection, open stack |
+| [rag-and-vector-search.md](references/rag-and-vector-search.md) | Building or fixing document Q&A in depth: parsing, chunking, what embeddings miss, agentic RAG, HNSW, pgvector or vector database, GraphRAG |
+| [prompt-and-context-engineering.md](references/prompt-and-context-engineering.md) | Writing or repairing a prompt, examples, sampling, structured output, what to put in the context window, compaction in long sessions |
+| [ai-agents.md](references/ai-agents.md) | Workflow or agent, loop patterns, stopping, limits, one agent or many, hand-overs, A2A |
+| [agent-memory-and-operations.md](references/agent-memory-and-operations.md) | Agent forgets, restarts from zero or acts twice; state, memory, durable runs, approvals, events, tracing, replay |
+| [mcp-and-tool-integration.md](references/mcp-and-tool-integration.md) | MCP or CLI, designing and securing an MCP server, ChatGPT apps, embedding your own chat assistant |
+| [ai-coding-tools.md](references/ai-coding-tools.md) | Working with coding agents: workflow, specs, rules files, permissions, token cost, subagents; building a code assistant |
+| [llm-evaluation-and-guardrails.md](references/llm-evaluation-and-guardrails.md) | Test sets, LLM judges and how to validate them, RAG and agent metrics, release gates, guardrails and false blocks |
+| [fine-tuning-llms.md](references/fine-tuning-llms.md) | Whether to fine-tune, data, memory, LoRA and QLoRA, preference tuning, reinforcement learning, small models, routing |
 | [exercises.md](references/exercises.md) | Worked outlines for 27 classic questions; read only the one needed |
 | [case-studies.md](references/case-studies.md) | What companies published, by theme |
 | [sources.md](references/sources.md) | All links; search it, don't read it whole |
 
-Typical sets: *design a feed* → framing, recommendation, serving. *Chat over documents* → LLM applications, then LLM internals if self-hosting. *Payment fraud* → fraud, data, monitoring. *Interview question* → the matching exercise, then its topic file.
+Typical sets: *design a feed* → framing, recommendation, serving. *Chat over documents* → LLM applications, RAG, LLM evaluation, then LLM internals if self-hosting. *Build an agent* → LLM applications, agents, agent memory and operations, MCP. *Payment fraud* → fraud, data, monitoring. *Interview question* → the matching exercise, then its topic file.
 
 ## Going deeper
 

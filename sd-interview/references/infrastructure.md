@@ -10,6 +10,8 @@ Contents: [Key-value store](#design-a-key-value-store) · [Cache](#design-a-dist
 
 **Estimates.** 10 TB x 3 copies = 30 TB; at 2 TB used per node: 15 nodes. Request rate: (500k x 1 + 100k x 3) = 800k replica operations/s if reads touch one replica; at 40k per node that is 20 nodes. So take 24, 8 per zone. With quorum reads (R = 2) it becomes 1.3M operations/s and 33 nodes.
 
+Then add room for failure. A [2026 walk-through](https://newsletter.systemdesign.one/p/key-value-store-system-design) sizes a shopping cart store: 10 billion keys of about 1 KB, 45 TB with copies and 50% overhead, peak 600k reads and 150k writes a second. Storage asks for 23 nodes. Traffic asks for 1.65M replica operations / 40k = 42. Surviving the loss of one of three zones at peak asks for 42 / (2/3) = 63, so 64. Throughput and failure, not terabytes, decide the size. (Slightly generous: with one copy per zone, a lost zone also takes its share of the writes with it, so 1.5M operations on the remaining nodes, 57 in total.) The 40k per node is an assumption in both places; benchmark it.
+
 **Data model.** Record: key, value, version (vector clock or hybrid timestamp), expiry, tombstone flag. **API.**
 
 ```
@@ -24,11 +26,17 @@ DELETE /kv/{key}
 client -> coordinator -> replicas (3 zones): commit log -> memtable -> SSTables -> compaction
 ```
 
+A quorum read asks one replica for the value and the second only for a hash of it; if they differ, fetch both, return the newer, and write it back. A client library that knows the partition map can skip the coordinator hop, at the price of refreshing the map.
+
+*Control plane and data plane.* Membership, the partition map and rebalancing change a few times a day; gets and puts happen hundreds of thousands of times a second. Keep the map in a small consensus group and cached on every node, so that if the control plane is down, traffic continues and only adding nodes must wait ([same walk-through](https://newsletter.systemdesign.one/p/key-value-store-system-design)).
+
 **Deep dives.**
 
 - *Partitioning.* Consistent hashing with about 100-256 virtual nodes each ([White's 2007 simulation](http://www.tom-e-white.com/2007/11/consistent-hashing.html) of 10,000 objects on 10 nodes: 100-200 points per node keep the standard deviation at 5-10% of the mean load; in our rerun, a single point per node gives almost 90%). Use a hash that mixes well, not a language's default object hash. The alternative is a fixed count of partitions (for example 4,096) assigned to nodes. Fixed partitions are easier to move and back up. Adding a node to 24 moves about 1/25 of the data: 1.2 TB, or 100 minutes at 200 MB/s, so throttle it.
 - *Replication and quorums.* N = 3, W = 2, R = 2 overlaps in at least one replica. W = 1 is faster and can lose an acknowledged write. If a replica is down, a neighbour can hold its write as a hint.
 - *Conflicts.* Last-write-wins drops concurrent updates silently, and depends on clocks. Version vectors keep both siblings for the application to merge (a cart union). If that is unacceptable, use a Raft group per partition: one leader, linearizable writes, a few seconds unavailable during an election.
+- *Compare-and-swap needs more than a quorum.* `If-Match` in a leaderless store is a trap: two coordinators can both read version 7, both find it matches, and both write. The walk-through promises 412 for the loser, and its free part does not say how. It takes one owner per key, or a consensus round per conditional write (Cassandra's lightweight transactions use Paxos, several round trips). R + W > N does not make reads linearizable either: during a write that has reached one replica, one reader can see the new value and a later one the old.
+- *Ambiguous timeouts.* A write that timed out may have landed on one replica and may spread later. Retry with the same operation ID or version, never as a new change.
 - *Repair.* Read repair for keys that are read; Merkle trees compare replicas and send only the different ranges for the rest.
 - *Membership.* Gossip each second; suspicion levels rather than a hard timeout; explicit operator action to remove a node for good.
 - *Storage engine.* Three families: a hash index gives one-step lookups and no range scans; a B-tree gives ranges and steady reads but updates pages in place; a log-structured merge tree turns random writes into sequential ones, which also suits SSDs. Bloom filters skip files that lack the key. Costs: compaction I/O and tombstones that must outlive repair (`gc_grace` in Cassandra), or deleted data comes back.
@@ -134,7 +142,9 @@ What to copy: start with the first and add the rest when a problem calls for the
 
 ## Design an object store like Amazon S3
 
-**Scope.** Buckets; put, get, delete, list; objects from 1 B to 5 TB (the limit differs by provider and date); eleven nines of durability; strong read-after-write; versions, lifecycle rules. **Estimates.** 100 PB logical, average 1 MB: 100 billion objects. Metadata at 500 B each = 50 TB: a large database in itself. With erasure coding 8+4 (1.5x): 150 PB raw; at 20 TB a disk: 7,500 disks, 10,000 at 75% full. 100k requests/s.
+**Scope.** Buckets; put, get, delete, list; objects from 1 B to 5 TB (the limit differs by provider and date); eleven nines of durability; strong read-after-write; versions, lifecycle rules. **Estimates.** 100 PB logical, average 1 MB: 100 billion objects. Metadata at 500 B each = 50 TB: a large database in itself. The object count depends entirely on the size mix: a [2026 walk-through](https://newsletter.systemdesign.one/p/aws-s3-system-design) takes 20% at 0.5 MB, 60% at 32 MB and 20% at 200 MB, an average of 59.3 MB, so its objects are few and large and 1 KB of metadata each comes to only 680 GB. Ask for the mix before you size the metadata store. With erasure coding 8+4 (1.5x): 150 PB raw; at 20 TB a disk: 7,500 disks, 10,000 at 75% full. 100k requests/s.
+
+> Source corrections: that walk-through calls 100 PB the data to store, then multiplies by 40% utilisation and counts objects for 40 PB. For 100 PB of data the count is 1.7 billion, metadata 1.7 TB, and the disks must provide 250 PB before redundancy. It also sets a durability target of six nines. With 680M objects that permits about 680 lost objects a year; eleven nines permits one in roughly 150 years. Translate the nines into objects before you accept a target.
 
 **Data model.**
 
@@ -156,6 +166,8 @@ background: repair, scrub, compaction, lifecycle, garbage collection
 **Deep dives.**
 
 - *Write order.* Store the chunks durably first, then commit the metadata row. The commit is the moment the object exists. A crash leaves orphan chunks, which garbage collection removes.
+- *Why metadata and data are apart.* Bytes never change once written, are huge, and are found by an opaque ID; names, tags and versions change, are small, and must be ordered and consistent. The data store never learns the name. It is the split between inode and blocks in a Unix file system, and it allows two engines with two scaling plans.
+- *Placement.* One service holds the map of nodes, disks, racks and zones, fed by heartbeats every few seconds, and marks a node down after a grace period such as 15 s. Run it as a consensus group: 5 members survive 2 failures, 7 survive 3. Down is not the same as lost: wait minutes before you rebuild a node's data, or every reboot starts a storm of copying. Let front ends cache the map, so that a pause of this service does not stop writes.
 - *Durability arithmetic.* Eight data and four parity fragments survive any 4 losses for 1.5x space; three copies survive 2 for 3x. Spread over 3 zones as 4+4+4, a whole zone may be lost. Durability then depends on repair time: a 20 TB disk rebuilt by hundreds of peers takes minutes to hours, while onto one new disk at 200 MB/s it takes 28 hours. Correlated faults (bad firmware, operator error) dominate in practice, hence versioning and delete protection.
 - *Small objects.* Erasure coding a 4 KB object wastes I/O. Pack many into a log volume, replicate while hot, encode when the volume is sealed.
 - *Listing.* Keys must be ordered to list by prefix, so partition by key range and split hot or large ranges. Sequential names (dates) concentrate writes on one range until it splits.

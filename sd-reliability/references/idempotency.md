@@ -120,6 +120,10 @@ Storage: 100 writes/s × 86,400 × 1 KB = 8.6 GB a day. Partition by day and dro
 - Eviction or failover loses the key: duplicate.
 - The TTL ends while the work runs: two run at once.
 
+Source correction: a [2024 article on Stripe's idempotent API](https://newsletter.systemdesign.one/p/idempotent-api) (public part) describes this layout: keys and responses in an in-memory store for 24 hours, written once the work has succeeded. Its author warns that it may differ from the real system, so do not copy it as "how Stripe does it". Writing the key only *after* the work leaves the opposite hole: a crash in between, or two requests arriving together, runs the charge twice. Claim the key first, then work.
+
+What the article does show well is why the client cannot decide alone. "The server failed midway" and "the reply was lost" look the same from outside, yet one needs a repeat and the other must not have one. Only the server can tell them apart. Its client rule is also right: a changed payload is a new intent and needs a new key.
+
 Use Redis as a fast lock in front, with the truth in the database where the effect lives.
 
 ## Idempotent consumers

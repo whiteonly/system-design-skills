@@ -18,7 +18,9 @@ Contents: lifecycle, authorisation, capture, clearing and settlement, messages, 
 
 Terminal or gateway -> acquirer processor -> network -> issuer processor -> decision -> back the same way. Typically well under two seconds online. The issuer checks card status, CVV or cryptogram, available funds, velocity and fraud score. If the issuer is unreachable the network may answer for it (**stand-in processing**), so an approval can come from a party that never checked the balance. An issuer should track its stand-in rate as an availability metric: Nubank reported about 1% before running its own authoriser and under 0.01% after (2017, details in `architecture.md`).
 
-Holds lapse. Validity depends on network, merchant category and whether the customer or merchant started it: from a few days to about a month. Store `authorization_expires_at` from the PSP and either capture before it or re-authorise. Capturing late may still work but risks a dispute and higher interchange.
+Holds lapse. Validity depends on network, merchant category and whether the customer or merchant started it: from a few days to about a month. Store `authorization_expires_at` from the PSP and either capture before it or re-authorise. Capturing late may still work but risks a dispute and higher interchange. Do not hard-code a number of days: the [Stripe blueprint](https://newsletter.systemdesign.one/p/design-a-payment-system) alone gives 7 days in one place, 5-10 in another, and for Visa 10 for normal e-commerce and 31 for lodging. Read the deadline from the provider's response per payment, and let a job alert before it and mark the hold `expired` after it.
+
+**Source correction**: the blueprint describes Stripe's `succeeded` as authorised *or* captured. With manual capture an authorised PaymentIntent is `requires_capture`; `succeeded` means captured. Treating them as one ships goods against a hold that can still lapse.
 
 - **Incremental authorisation** raises the hold (hotels, car hire). Not all issuers or categories.
 - **Partial approval**: a prepaid card approves 30 of 50. If you ignore the approved amount you ship underpaid goods.
@@ -80,6 +82,8 @@ The issuer sends 100.00 - 1.90 = $98.10 through the network. So the network earn
 
 **Pricing model for a merchant.** Blended (2.9% + $0.30) is simple: $3.20 on $100, but 0.145 + 0.30 = $0.445 on $5, which is 8.9%. Interchange++ is transparent and cheaper at volume, but each payment's cost is known only at clearing, so accrue an estimate and true it up. Low tickets call for batching charges, wallets or bank rails.
 
+**Source correction**: the [blueprint](https://newsletter.systemdesign.one/p/design-a-payment-system) splits a 2.9% + $0.30 fee on $100 into about $2.05 interchange, $0.16 scheme and $0.70 PSP markup. That adds up to $2.91, but the fee is $3.20. With the first two figures the PSP's share before its own costs is $0.99. Check that a fee model sums to what was charged before using it for pricing.
+
 Cost levers, in rough order: correct merchant category, local acquiring for foreign cards, network tokens, level 2/3 data for corporate cards, capture within the time limit, debit routing where law permits a choice, least-cost PSP routing.
 
 ## 3-D Secure and SCA
@@ -109,6 +113,21 @@ First storage needs customer consent and a customer-initiated flag; later charge
 | Extra step needed | Usually none | `PAN_ONLY` has no device authentication, so step up with 3-D Secure where SCA or risk needs it |
 
 Integration: the client asks for a payment sheet, gets an encrypted blob, and posts it to your server, which forwards it to the PSP. Decrypting it yourself brings the resulting card data into PCI scope. If you do decrypt a Google Pay `ECv2` message, verify root key -> intermediate key -> message signature, then check the MAC and `messageExpiration`. Never accept the amount from the client-side sheet as the amount to charge.
+
+### Why a phone can pay without internet
+
+The secret was put on the phone when the card was added, so nothing has to be fetched at the tap ([Apple Pay walkthrough](https://newsletter.systemdesign.one/p/how-does-apple-pay-work), 2025, whose title gives 41 million transactions a day without a source in the text).
+
+1. The terminal sends amount, date and a random number over NFC.
+2. The Secure Enclave checks face, finger or passcode against data that stays on the device, and tells the Secure Element to go ahead.
+3. The Secure Element computes a one-time cryptogram over the transaction with a key held only in that chip, plus a counter.
+4. The **terminal** sends device number and cryptogram through acquirer and network. The token service checks the cryptogram, maps the device number to the real card and asks the issuer.
+
+A copied device number is of little use: without the key there is no valid cryptogram for the next payment.
+
+**Source corrections.** (1) The walkthrough says the device number never leaves the phone. It does: it travels to the terminal in place of the card number, and that is why the network can route it. What stays is the key. (2) The number is not an irreversible form of the card number but a substitute with a mapping kept by the token service. (3) It has the phone verify a response cryptogram before the reader trusts the network. In a contactless tap the phone has usually left the field before the online answer returns. (4) It keeps the station gate shut until payment is confirmed. Transit gates have roughly half a second, so operators such as London check the card or device offline, open, and charge an aggregated fare later; the rider's debt is handled by a deny list. Express transit modes also skip the biometric step. Points 3 and 4 are from general knowledge of EMV and transit schemes, not checked for this edit.
+
+The transit case is a useful pattern: when the authoriser is too slow for the interaction, accept a small bounded loss, decide locally, and settle afterwards.
 
 **Source correction.** The source says the shop's server sends a Google token to Google, which looks up the card and calls the bank. For current integrations Google returns the encrypted credential to the client, and the merchant or PSP decrypts it and authorises through the normal card network. Similarly an Apple Pay shop passes an encrypted token, not a bare device number, and the token service is generally the network's rather than the bank's own.
 

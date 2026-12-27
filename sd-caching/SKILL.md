@@ -87,13 +87,13 @@ Read only what the question needs.
 |---|---|
 | `references/fundamentals.md` | Deciding whether, where and what to cache; key and value design; checklist; other API speedups. Cases: Wix, Flipkart, SoundCloud builds |
 | `references/patterns.md` | Choosing or reviewing cache-aside, read/write-through, write-around, write-back, refresh-ahead; any race condition; lease and version scripts; Guava and Caffeine traps. Cases: Uber CacheFront, eBay prefetch |
-| `references/invalidation-ttl.md` | Setting TTLs; stale data; tags, generations, CDC; invalidating in-process caches |
+| `references/invalidation-ttl.md` | Setting TTLs; stale data; tags, generations, CDC; invalidating in-process caches; measuring consistency (Meta Polaris) |
 | `references/eviction.md` | LRU, LFU, SLRU, ARC, TinyLFU, S3-FIFO; Redis `maxmemory-policy`; churn |
 | `references/failure-modes.md` | Stampede, penetration, avalanche, cache down, hot keys, big keys; drills |
 | `references/sizing-hit-rate.md` | Memory and node estimates, Zipf tables, miss-ratio curves, cost case |
 | `references/distributed-multitier.md` | Consistent hashing, near cache + remote, flash tiers, object-storage caches, warming, multi-region, platform teams. Cases: ClickHouse, Wix, Twitter's platform |
 | `references/http-caching.md` | `Cache-Control`, ETag, `Vary`, what browser caches are worth, nginx and Varnish, service workers, cache poisoning |
-| `references/redis-data-structures.md` | Why Redis is fast, type choice, use-case recipes, Redis as a queue, Lua, Streams, memory per structure, slow commands. Cases: Slack, Deliveroo, Twitter |
+| `references/redis-data-structures.md` | Why Redis is fast, type choice, use-case recipes, shielding a database from heavy queries, Redis as a queue, Lua, Streams, memory per structure, slow commands. Cases: Slack, Deliveroo, Twitter |
 | `references/redis-operations.md` | RDB and AOF, replication, Sentinel, Cluster, config, monitoring, rolling a fleet, incidents, version history |
 | `references/memcached.md` | Memcached against Redis, slabs, meta commands, extstore, scaling |
 | `references/sources.md` | All source links by company and technology. Search it, do not read it whole |

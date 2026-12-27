@@ -20,6 +20,8 @@ Common pairings:
 - **Read-through + write-through.** Clean when one library or service owns all access.
 - **Cache-aside + refresh-ahead for the top keys.** When p99 matters.
 
+> Source corrections, to a short [comparison of five patterns (2023)](https://newsletter.systemdesign.one/p/caching-patterns): it lists cache-aside, read-through, write-through, write-back and write-around as alternatives, but the first two are read paths and the rest write paths. It credits write-through with consistency; see the limits below. And it keeps write-back for data whose durability does not matter, which is true only while the buffer is plain memory; with a durable log as the buffer it is an ordinary asynchronous write.
+
 What flips the default: if writes are immediately re-read by the same user, prefer updating the cache with a versioned write. If the origin cannot absorb the write rate, consider write-back, or a queue in front of the database, which is usually safer (see sd-messaging-events).
 
 ## Cache-aside
@@ -253,6 +255,7 @@ It does not transfer to a small estate: it needs an owned query layer, a CDC pip
 ## Verifying a design
 
 - **Measure inconsistency.** Sample 0.1% of hits, re-read from the primary, compare versions, and emit mismatch rate and staleness age. Without this number, "the cache is consistent" is a guess. Re-check after a delay before counting a mismatch, or in-flight writes look like bugs.
+- **At scale, check on change instead of sampling reads**: Meta's Polaris, and a small version of it, are in `invalidation-ttl.md`.
 - **Test the race.** Pause a reader between load and set (fault injection or a debugger hook), commit a write, resume, assert the cache is not v1.
 - **Model it.** A TLA+ or similar model of one key, two readers and one writer is under 100 lines and finds R1-R4 quickly.
 - Open problem: strict linearizability through a cache needs either synchronous invalidation of every copy or leases that delay writes. That is why most systems settle for bounded staleness. For consistency models themselves see sd-consistency-transactions.

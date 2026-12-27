@@ -20,6 +20,14 @@ commit -> [pre-merge] lint, types, unit, affected build, secret scan      < 10 m
        -> verify SLOs -> done, or automatic rollback
 ```
 
+**Branching decides what the pipeline can do** ([overview, August 2026](https://newsletter.systemdesign.one/p/how-does-a-ci-cd-pipeline-work), free part only):
+
+| Model | Pipeline runs | Fits | Cost |
+|---|---|---|---|
+| Trunk-based: tiny branches or direct commits | On each change to trunk | Continuous delivery | Needs fast tests and flags to hide unfinished work |
+| Feature branches | On the branch, and again after merging | Most teams, if branches live a day or two | Long-lived ones postpone integration and its conflicts |
+| GitFlow: develop, release, hotfix branches | Different per branch type | Several supported versions at once: installed software, SDKs | Slow route to production; fixes must be merged back twice |
+
 Rules:
 1. **Build once, promote the same digest.** Rebuilding per environment means you never tested what you shipped.
 2. **Fast checks first**, fail early, run in parallel.
@@ -27,6 +35,9 @@ Rules:
 4. **Everything reaches production through it**, hotfixes included. A bypass path is used exactly when care is lowest.
 5. **Deploy is separate from release.** Feature flags turn on behaviour; deploys move code. See [deployment-strategies.md](deployment-strategies.md).
 6. **Rollback is a button, practised.**
+7. **Name artifacts by identity.** Deploy by digest and tag with the commit SHA; make tags immutable in the registry, and never deploy `latest`, which means something else after every push. Semantic versions are for things with outside consumers (libraries, charts, APIs). For a service deployed ten times a day they add a decision and no information.
+8. **A pipeline that never fails needs checking too.** Break something on purpose now and then: a failing assertion, a known-vulnerable package, a bad migration. A gate that lets it pass is decoration.
+
 
 Minimal example with the security points that matter:
 
@@ -90,6 +101,10 @@ Pressure grows with the *square* of the organisation: more engineers make more c
 **Feedback is part of speed.** Betterment ([2018](https://www.betterment.com/resources/ci-cd-shortening-the-feedback-loop/)) first notified on every job change and drowned people. The rule that worked: report the *first* failure of a suite at once and stay silent on repeats, report success once, and name repo, branch, PR and failing job with direct links.
 
 ### Runner capacity
+**Hosted or your own?** Provider-run machines need no care and come clean for each job, with limited choice of hardware and network. Run your own for GPUs or special hardware, private network access, large local caches or high volume; then patching, scaling and isolation are your work. Never attach your own runners to a public repository: a stranger's pull request would execute code inside your network.
+
+Sharding gives less than its count suggests. 500 tests over 5 machines are five times faster only if the shards take equal time and set-up is free. With 10 minutes of tests, 1 minute of set-up per machine and a slowest shard 30% above average: 1 + 2 x 1.3 = 3.6 minutes instead of 11, a factor of 3.
+
 Concurrency = arrival rate x duration. 400 jobs an hour x 0.25 h = 100 busy runners on average; at 75% target utilisation, 134. Scale on *queued jobs*, keep a small warm pool sized for the arrivals during VM boot (90 s x 400/3600 = 10), and never reuse a runner between trust levels. Spot instances suit CI well: jobs are short and retryable. Flexport describes [an autoscaling cluster that halved testing cost](https://flexport.engineering/how-flexport-halved-testing-costs-with-an-auto-scaling-ci-cd-cluster-8304297222f). 
 
 macOS is the hard case, because it needs Apple hardware that you usually cannot autoscale, so peaks become queue time. Shopify ([2018](https://engineering.shopify.com/blogs/engineering/scaling-ios-ci-with-anka); about 60 iOS developers, 350 jobs an hour by day) replaced Mac Pros on a shared storage network, whose write limit had become the bottleneck and single point of failure, with many Mac Minis on local disks. What carries over to any VM-based runner fleet:

@@ -2,7 +2,7 @@
 
 Tags: [V] opened and checked December 2026, [S] secondary, [R] recalled.
 
-Contents: The pipeline, Sizing, Egnyte (a mid-size pipeline), YouTube, YouTube VCU, Netflix encoding, Netflix file placement, Live video at Facebook, Justin.tv, Failure modes, Others
+Contents: The pipeline, Sizing, Egnyte (a mid-size pipeline), YouTube, YouTube VCU, Netflix encoding, Netflix file placement, Disney+ launch day, GIPHY origin shield, Live video (Facebook, Hotstar, Justin.tv, choosing latency), Zoom video calls, Failure modes, Others
 
 ## The pipeline
 
@@ -86,6 +86,10 @@ Source: [High Scalability, notes on a talk video](http://highscalability.com/you
 - **Latency is not equal**: video needs bandwidth and could come from any data centre. Thumbnails, up to 60 on a page, needed a near one. Decide placement per object type.
 - **Python was not the bottleneck**: web code mostly waited on other services. Pages took under 100 ms, with C extensions for encryption.
 - **Buy, then build**: rented servers, then own space in 5-6 data centres, with a CDN for popular videos because building one would have been slow and costly.
+- **More habits** ([newsletter retelling, 2023](https://newsletter.systemdesign.one/p/youtube-scalability) [S]): random jitter on the cache expiry of popular videos, so copies do not all expire together; a separate cluster for watch pages; view counts shown approximately and updated later; and people see their own comments at once while others may see them later.
+
+> Source correction: that article offers the bloom filter as today's way to approximate such a counter. A bloom filter answers "have I seen this item?" and does not count views. Use batched or sharded counters for totals, and HyperLogLog for unique viewers.
+
 - That sharding work became Vitess [R], later adopted by Slack. Talks: [scalability at YouTube, 2012](https://www.youtube.com/watch?v=w5WVu624fY8), [scaling the backend](https://www.youtube.com/watch?v=5yDO-tmIoXY&feature=youtu.be).
 
 ## YouTube: hardware encoding
@@ -134,6 +138,29 @@ Source: [High Scalability, December 2017](http://highscalability.com/blog/2017/1
 
 **Why this works**: a catalogue of thousands, known viewers, and a day's notice. User uploads have none of these, so YouTube-like sites need pull-through caches. Pre-loading still helps for scheduled releases, game patches and app updates.
 
+## Disney+: launch day
+
+Source: [newsletter retelling, April 2024](https://newsletter.systemdesign.one/p/disney-architecture) [S], drawing on a 2020 AWS talk. Launch in November 2019 [R]; the title says 11 million users on day one, while its own reference says 10 million subscribers.
+
+The problem was a day-one load nobody could forecast, on a new system with no history.
+
+- **Partition before launch.** DynamoDB adds partitions as traffic grows, but not instantly, and requests are throttled meanwhile. The tables were split in advance, with autoscaling for later growth.
+- **Copies of hot items.** A popular title's metadata was stored under several partition keys, and each read picked one at random. This suits data that is read constantly and changed rarely, because every update must reach all copies.
+- **A database as the cache.** They cached popular catalogue queries in DynamoDB although an in-memory cache is the usual tool. They could not size a cache cluster for an unknown load, and the team already ran DynamoDB. That is a deliberate trade of some latency for one less thing to scale.
+- **Resume position** is a stream: the player sends progress to Kinesis, and the result goes to a table replicated between regions. Losing one update costs the viewer seconds.
+
+**Transfer**: before a launch, ask each autoscaling component how long it takes to react, and set its starting size for the peak. Tables, load balancers and functions all have such a delay.
+
+> Source correction: the article says replicated tables prevent an outdated watchlist after failover. Replication between regions was asynchronous, so a write made just before the failure can be missing or arrive late [R].
+
+## GIPHY: a shield in front of the origin
+
+Source: [newsletter retelling, October 2023](https://newsletter.systemdesign.one/p/cdn-explained) [S]. 10 billion GIFs a day to over 1 billion people through Fastly; files in S3, metadata in DynamoDB. 10 billion / 86,400 = 116,000/s on average, which agrees with the 100,000 requests/s quoted, so the peak must be higher.
+
+Edge caches alone do not protect an origin from a new viral file: each of many edge sites misses separately. An **origin shield** is a second cache layer that all edges must ask first. With 100 edge sites, a new file costs the origin up to 100 fetches without a shield and about one with a single shield that merges misses.
+
+It adds a hop on each edge miss and concentrates load on the shield, so place it near the origin. It helps most when many sites request the same new objects, and little when requests are unique.
+
 ## Live video
 
 ### Facebook Live, 2015-2016
@@ -154,13 +181,29 @@ phone ─RTMP─► live server (transcode) ─► origin cache ─► edge site
 - **Upload is the weak link**: a phone may have 100-300 Kbps, while audio needs 64 and standard video 500. The phone measures bytes sent and lowers the video bitrate.
 - **Test**: a worldwide load generator imitated viewers at 10 times production load, and exposed faults in the predictor.
 
-Peak in the title case: over 800,000 viewers on one stream in 2016.
+- **Choosing the live server** ([newsletter retelling, May 2024](https://newsletter.systemdesign.one/p/live-streaming-architecture) [S]): consistent hashing on the stream ID. A broadcaster whose connection drops returns to the same server and its state, and if that server dies, the hash gives the next one. One edge server is said to handle 200,000 requests/s.
+
+Peak in the title case: over 800,000 viewers on one stream in 2016. The 2018 Thai cave rescue reached 7.1 million at once [S, same retelling].
 
 ```nginx
 proxy_cache_lock on;            # one request fills a missing key
 proxy_cache_lock_timeout 3s;    # waiting requests go upstream after this
 proxy_cache_use_stale updating error timeout;
 ```
+
+### Hotstar, 2018-2019: planning for a cricket final
+
+Source: [newsletter retelling, September 2023](https://newsletter.systemdesign.one/p/hotstar-scaling) [S], based on the company's posts. 25 million concurrent viewers, then a record; the company said the same methods would reach 50 million.
+
+- **Autoscaling is too slow for a match.** A new server needed about 90 seconds to become healthy, and crowds can arrive faster than that. Capacity was estimated from past matches and started beforehand. If viewers join at an assumed 1 million a minute, 1.5 million arrive before the first new server helps.
+- **Machines can run out.** AWS limits how many servers of one type are available, so the fleet mixed instance types. Autoscaling rules were their own script.
+- **Ready images**: configuration tools that run at boot (Chef, Puppet) add delay, so containers carried everything needed.
+- **Panic mode**: the server tells clients it is overloaded, clients back off exponentially, and side features such as recommendations are switched off so their servers can be reused. Subscription, metadata and streaming are kept. Users can also pass around a failed optional step.
+- **Against herds**: jitter on client requests, client caching, and TTLs watched at *every* cache level. A long enough TTL also keeps pages working while an origin is down.
+
+**Transfer**: rank features before the event, and give each optional one an off switch and a client that copes without it. Pre-warming needs a known start time; an unannounced spike has to be met by spare capacity and shedding.
+
+The emoji stream from the same matches is in [messaging-realtime.md](messaging-realtime.md).
 
 ### Justin.tv, 2010
 
@@ -184,6 +227,27 @@ About 2,000 incoming streams at a time, 45 Gbps average, 110 Gbps daily peak, 50
 
 **Lesson from Netflix, November 2024**: the Tyson-Paul fight peaked at 65 million concurrent streams by Netflix's count, and viewers reported buffering [S]. A CDN designed around files placed in advance is not proven for live, where nothing can be placed ahead.
 
+## Zoom: video calls without server encoding
+
+Source: [newsletter retelling, December 2023](https://newsletter.systemdesign.one/p/zoom-architecture) [S], based largely on Zoom's own marketing posts, so read it as a description of the approach and not as a measured comparison.
+
+The server **routes and does not process**. Each participant's stream is forwarded separately, and the client decodes and arranges them. Mixing everyone into one picture on the server would need a decode and an encode per meeting layout.
+
+| Design | Server cost | Client cost | Fits |
+|---|---|---|---|
+| Peer to peer | None for media | Uploads one copy per other person | 2 people; Zoom uses it there |
+| Forwarding server | Bandwidth, little CPU | One upload, several decodes | Most group calls |
+| Mixing server | Decode and encode | One stream down | Weak or old devices, dial-in, recording [R] |
+
+- **Different receivers, one upload**: *scalable video coding* builds the stream in layers. The base layer gives a usable small picture, and each further layer adds detail. A phone takes the base, a large screen takes all. The alternative, *simulcast*, uploads several complete versions: simpler and widely supported, but it costs more upload [R].
+- **Transport**: UDP first, because late video is useless; TCP and then HTTPS when a network blocks it.
+- **The client decides**: it measures loss and delay and adapts what it sends.
+- **Placement**: clients join the nearest data centre. Servers are grouped into meeting zones, each run by a controller.
+
+**Sizing the forwarding server** (assumed 1 Mbps per video): 10 people who all see each other means 10 Mbps in and 10 x 9 = 90 Mbps out. At 100 people, 9,900 Mbps out. Output grows with the square of the meeting, so send only the streams visible on screen, and lower layers for small tiles.
+
+> Source correction: the title's "300 million video calls a day" and its "users" are wrong. Zoom's April 2020 figure was 300 million daily meeting *participants*, and one person in three meetings counts three times [R].
+
 ## Failure modes
 
 | Symptom | Likely cause | Fix |
@@ -203,6 +267,6 @@ About 2,000 incoming streams at a time, 45 Gbps average, 110 Gbps daily peak, 50
 | Link | Note |
 |---|---|
 | [Cinchcast, 2012](http://highscalability.com/blog/2012/7/16/cinchcast-architecture-producing-1500-hours-of-audio-every-d.html) | [V], by its CTO. Live audio: 1,500 hours a day, 50 million page views a month, about 100 servers and 10 engineers on .NET and SQL Server. Text search overloaded the database CPU and moved to Elasticsearch; the framework's session store deadlocked and moved to Redis. It says little about the audio path. Lesson: move the workload that does not fit out of the main database first |
-| [GIPHY talk](https://vimeo.com/252367076) | Short loops; title only |
+| [GIPHY talk](https://vimeo.com/252367076) | Short loops; title only. Delivery is covered above |
 | [MindGeek talk](https://www.youtube.com/watch?v=RlkCdM_f3p4) | Title: 200 million views a day |
 | ESPN 2013: [web-scale-classics.md](web-scale-classics.md) | Caching for live events |

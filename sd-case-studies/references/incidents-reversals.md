@@ -66,6 +66,14 @@ Source: secondary coverage of the March 2023 post, for example [InfoQ](https://i
 
 A tool that inspects streams for audio and video defects was built from Step Functions and Lambda, passing frames through S3. State transitions and storage calls made it costly at volume. Putting the steps in one ECS task, exchanging data in memory, cut infrastructure cost by over 90%.
 
+More detail from a [2023 newsletter account](https://newsletter.systemdesign.one/p/prime-video-microservices) [S]:
+
+- The first version was meant only for the most-watched streams. The need grew to thousands at once, so the design failed at a load it was not built for.
+- Two separate limits appeared: price per state transition, at least one for every second of video, and an *account-wide quota* on transitions. More money fixes only the first.
+- After the merge, scaling meant many detector instances per EC2 machine, and more machines. Capacity was reserved in advance at a discount, a part of the saving that has nothing to do with architecture.
+
+What to conclude:
+
 - It was one internal workload. Prime Video did not "return to a monolith".
 - Serverless orchestration charges per step. Example with an assumed $25 per million transitions: 1 step per second per stream, over 1,000 streams for 30 days = 2.6 billion transitions = $64,800. Fine per order, wrong per frame.
 - Good sequence even so: ship quickly with managed parts, measure, then merge the hot path.

@@ -1,6 +1,6 @@
-# Sources (83 links)
+# Sources (91 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -138,3 +138,19 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Consul](https://www.consul.io)
 - [Apache Thrift](https://thrift.apache.org)
 - [Apache Zookeeper](https://zookeeper.apache.org)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design fundamentals
+
+- [Cell Based Architecture](https://newsletter.systemdesign.one/p/cell-based-architecture)
+- [Distributed Systems Deep Dive](https://newsletter.systemdesign.one/p/distributed-systems) (public part only)
+- [Micro Frontends](https://newsletter.systemdesign.one/p/micro-frontends)
+- [How Shopify Handled 30TB per Minute With a Modular Monolith Architecture](https://newsletter.systemdesign.one/p/modular-monolith) (public part only)
+- [1 Simple Technique to Scale Microservices Architecture](https://newsletter.systemdesign.one/p/how-to-scale-microservices)
+- [22 Microservices Design Patterns](https://newsletter.systemdesign.one/p/microservices-design-patterns) (public part only)
+- [Service Discovery](https://systemdesign.one/what-is-service-discovery/)
+- [How Sidecar Pattern Works](https://newsletter.systemdesign.one/p/sidecar-pattern)

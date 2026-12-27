@@ -70,6 +70,26 @@ The same structure suits LLM-based repair today: reproduce, propose, verify with
 
 > Source correction: the guide describes Phabricator as a CI system. It is mainly a code review tool.
 
+## Meta: XFaaS, functions as an internal platform
+
+Source: [newsletter summary, October 2025](https://newsletter.systemdesign.one/p/serverless-architecture) [S], free part only; the primary is Meta's SOSP 2023 paper [R]. Load: 11.5 million function calls a second (about 1 trillion a day).
+
+**Trigger**: teams built pre-sized infrastructure for bursty work such as notifications and thumbnails. **Goal**: little idle hardware *and* no cold starts, which normally trade against each other.
+
+| Problem | Mechanism |
+|---|---|
+| Cold start | One worker pool per language ("namespace"), runtime always up; code and images are pushed to local SSDs beforehand. Any worker in the pool can run any function in that language |
+| Code caches too large for that | Locality groups: functions often run together go to the same subset of workers |
+| Every machine compiling the same code | A few workers run the JIT compiler and send the result to the rest |
+| Functions overwhelm a backend | The backend signals overload; calls to it are cut, then raised slowly, as in TCP. Concurrency starts low so that caches can warm |
+| Peaks | Limits per function, spreading over data centres, and low-priority calls wait for quiet hours |
+
+The last row is the largest idea: many calls are not urgent. Record how long each may wait, and peak capacity shrinks without faster code. A plain job queue with priority and deadline gets much of this [R].
+
+**Does not transfer** to running strangers' code. Functions share a worker as separate Linux processes, which suits one company's trusted code; public platforms need stronger isolation [R]. See sd-cloud-devops, `serverless-lambda.md`.
+
+> Source notes: "144 servers idle for 10 minutes" is indeed one server-day (1,440 minutes). The 33,400 extra servers named next are not explained in the free part, so do not quote them. The claim that 81% of functions run at most once a minute matches a 2020 study of Microsoft Azure [R]; do not present it as evidence about Meta.
+
 ## Yelp: Seagull, 20 million tests a day
 
 Source: [How Yelp Runs Millions of Tests Every Day, April 2017](https://engineeringblog.yelp.com/2017/04/how-yelp-runs-millions-of-tests-every-day.html) [V].

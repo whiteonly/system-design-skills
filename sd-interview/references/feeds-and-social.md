@@ -75,7 +75,7 @@ Fan-out worker: read followers in pages of a few thousand, group by timeline sha
 | Hot post | One cache key hammered | Local cache for 1-2 s, coalescing |
 | Counter store slow | Slow page | Counters are optional: time out and omit |
 
-**Follow-ups.** Edits (version rows; caches hold IDs, so only the post cache is invalidated). Delete (tombstone, purge caches and index; never wait for timelines to be cleaned). "While you were away" (rank across a longer window). Multi-region (posts replicate asynchronously; each region fans out for its home users). Public accounts of the real design: [Timelines at scale](https://www.infoq.com/presentations/Twitter-Timeline-Scalability), [150M active users, 300K QPS](http://highscalability.com/blog/2013/7/8/the-architecture-twitter-uses-to-deal-with-150m-active-users.html).
+**Follow-ups.** Edits (version rows; caches hold IDs, so only the post cache is invalidated). Delete (tombstone, purge caches and index; never wait for timelines to be cleaned). "While you were away" (rank across a longer window). Multi-region (posts replicate asynchronously; each region fans out for its home users). The same product as a front-end question (windowed list, client store, optimistic likes) is in `frontend-design.md`. Public accounts of the real design: [Timelines at scale](https://www.infoq.com/presentations/Twitter-Timeline-Scalability), [150M active users, 300K QPS](http://highscalability.com/blog/2013/7/8/the-architecture-twitter-uses-to-deal-with-150m-active-users.html).
 
 ## Design the Facebook news feed
 
@@ -242,3 +242,21 @@ Every step expands one full level, so the first meeting node gives a shortest pa
 - *Freshness.* A batch-built base index plus a small real-time layer from the change stream, merged at query time.
 
 **Bottlenecks.** Queries over broad terms (early termination by static rank), per-result permission checks (batch and cache them), ambiguous language (show the interpretations). **Follow-ups.** Ranking for diversity, multi-language grammar, abuse such as scraping by attribute. Facebook described its version in three posts on [infrastructure](https://www.facebook.com/notes/facebook-engineering/under-the-hood-building-out-the-infrastructure-for-graph-search/10151347573598920), [indexing and ranking](https://www.facebook.com/notes/facebook-engineering/under-the-hood-indexing-and-ranking-in-graph-search/10151361720763920) and the [language interface](https://www.facebook.com/notes/facebook-engineering/under-the-hood-the-natural-language-interface-of-graph-search/10151432733048920).
+
+## Design a tagging service
+
+**The hard part.** A few tags hold a large share of all items, while most tags hold a handful.
+
+**Scope.** Add and remove tags on an item, list items with a tag (newest first), suggest tags while typing. As in Jira, Stack Overflow or hashtags.
+
+**Data model.** `tags(id, normalised_name UNIQUE, display_name)` and `item_tags(tag_id, created_at, item_id)` with the primary key in that order for "items with this tag", plus a unique index `(item_id, tag_id)` for "tags of this item", which also makes adding twice harmless. Normalise case and Unicode before the lookup, or "Go" and "go" become two tags. Synonyms point to a main tag.
+
+**Read path.** Ordinary tags: one index range read with a cursor. Very popular tags: cache the newest thousand item IDs, then fetch the items in one batch call. The [cheat sheet's version](https://systemdesign.one/system-design-interview-cheatsheet/) (2022) keeps a separate service that knows which tags are popular; a cache with ordinary eviction finds them by itself.
+
+**Several tags at once** ("java AND spring"). Start from the rarer tag and test the other. When filters multiply, feed a search index instead (`sd-search-geo-bigdata`).
+
+**Partitioning.** By item, tagging is local but a tag page asks every partition. By tag, the page is local but popular tags are hot. Until one database is full, neither is needed. After that keep items as the truth and build the tag view from the change stream.
+
+**Counts and suggestions.** Counts are approximate and updated in batches. Suggestions are the most used tags per prefix, computed ahead.
+
+**Failures.** Cache lost: the popular tags hit the database together, so coalesce the reloads. View behind: a new tag shows on the item at once and on the tag page seconds later; say so in the requirements.

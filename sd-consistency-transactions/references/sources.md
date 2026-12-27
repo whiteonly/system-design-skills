@@ -1,6 +1,6 @@
-# Sources (43 links)
+# Sources (46 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -95,3 +95,17 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Apache Cassandra](https://cassandra.apache.org)
 - [CouchDB](https://couchdb.apache.org)
 - [Daniel J. Abadi](https://scholar.google.com/citations?user=zxeEF2gAAAAJ)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [How Amazon S3 Achieves Strong Consistency](https://newsletter.systemdesign.one/p/s3-strong-consistency) (public part only)
+- [How Halo Scaled to 11.6 Million Users Using the Saga Design Pattern](https://newsletter.systemdesign.one/p/saga-design-pattern) (public part only)
+
+### System design fundamentals
+
+- [Consistency Patterns](https://systemdesign.one/consistency-patterns/)

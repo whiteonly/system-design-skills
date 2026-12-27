@@ -14,6 +14,8 @@ A webhook is an HTTP call from the provider to a URL the consumer registered, ma
 
 10,000 consumers polling every 60 s make 167 requests/s forever, even when only 100 events happen an hour.
 
+The usual path to webhooks, told as a [shop story](https://newsletter.systemdesign.one/p/how-do-webhooks-work): the shop asked its payment provider for news every hour, which was fine until a flash sale, when confirmation mails went out far too late. An hourly poll means 30 minutes of delay on average and 60 at worst, before any backlog. WebSockets came next, but someone must then run, scale and monitor connections for a few events. One registered URL did the job, at the price of three duties: verify the signature (the URL is public), expect retries, and send the mail only once per event. The story ends with webhooks alone; keep a slow poll as reconciliation, for the reason below.
+
 Use webhooks for timeliness **and** offer a list-events or change-feed endpoint for truth. Consumers should reconcile periodically, because any webhook system eventually drops something. Choose polling alone when the consumer sits behind a firewall or is a batch job, or latency of minutes is fine. Between two big systems under one owner, a queue or event bus beats both.
 
 ## Event design

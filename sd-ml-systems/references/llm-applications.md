@@ -2,6 +2,8 @@
 
 Contents: Choosing the approach · Prompt as an interface · RAG ingestion · RAG query path · RAG diagnosis · Agents · Tools · Memory · Multi-agent · Evaluation · Cost · Latency and reliability · Guardrails and security · The open stack · Operating · Failures
 
+Deeper files: [prompt-and-context-engineering.md](prompt-and-context-engineering.md) for wording, examples and filling the window · [rag-and-vector-search.md](rag-and-vector-search.md) for ingestion, chunking, HNSW, GraphRAG and knowledge Q&A · [ai-agents.md](ai-agents.md) for agent design · [agent-memory-and-operations.md](agent-memory-and-operations.md) for state, memory and tracing.
+
 ## Choosing the approach
 
 Climb only when evaluation shows the current step failing.
@@ -21,14 +23,23 @@ Climb only when evaluation shows the current step failing.
 | Too costly or slow | Smaller tuned model, routing, caching, shorter context |
 | Must follow exact policy | Code around the model, not a prompt |
 
-Fine-tuning is a poor way to insert facts: it is slow to update, can't cite and can't enforce access rights.
+Fine-tuning is a poor way to insert facts: it is slow to update, can't cite and can't enforce access rights. [A glossary of 33 LLM terms](https://newsletter.systemdesign.one/p/llm-concepts) (2025) offers tuning on newer data as one cure for a knowledge cutoff. Use it for form and skill, and retrieval or search for freshness.
+
+The step from 4 to 5 is about who picks the next action. [A beginner's concept list](https://newsletter.systemdesign.one/p/ai-concepts-explained-for-beginners) (2026) draws the line at a failed software test: a set sequence of summarise, classify and route is a workflow; reading the error, editing and running again until it passes is an agent. The second needs limits on permissions, spending and retries before it gets its first tool.
+
+**If you do fine-tune** (in depth: [fine-tuning-llms.md](fine-tuning-llms.md))
+
+- **Check preference pairs for truth and policy, not only tone.** [Part 3 of that series](https://newsletter.systemdesign.one/p/advanced-ai-concepts-software-engineers) shows the trap: a courteous reply beats a curt one, yet promises a refund that the customer isn't due. Train on it and the model learns to promise refunds.
+- **Generated training data** needs filtering for wrong answers, repeats and unrealistic cases. Test on real examples only.
+- **A distilled model** has only been taught what the teacher was asked, and copies its mistakes. Test outside the training topics.
+- **An adapter belongs to one base model version.** Store the two together, and plan to train again when the base is retired.
 
 ## Prompt as an interface
 
 - Version prompts with code, review them, test on every change.
 - Order: stable rules, tools, examples, then documents, history, question.
 - Mark untrusted text clearly as data. That helps but isn't a security boundary.
-- Ask for a schema and validate it. On failure, one repair attempt with the error, then fall back.
+- Ask for a schema and validate it. A valid form can hold a wrong value, so check ids, sums and ranges in code. On failure, one repair attempt with the error, then fall back.
 - Give an explicit way out: "not found" must be an allowed answer.
 - Prompts tuned to one model may fail on its successor. Pin the version where the provider allows it, and run evaluations before upgrading.
 
@@ -74,6 +85,16 @@ Test each stage separately. Label 100-200 real questions with the passages that 
 | Old version cited | Metadata | Validity filter |
 
 Metrics: recall@k, MRR for retrieval; faithfulness, correctness, citation precision and correct refusal for answers.
+
+A citation is a claim, not a check. It can fail in three ways, all named in [part 2 of the series](https://newsletter.systemdesign.one/p/advanced-ai-concepts-explained) (2026). Each needs its own test:
+
+| Failure | Test |
+|---|---|
+| The source doesn't exist | Code: is the id among the passages sent? |
+| It exists but doesn't support the sentence | Entailment model or judge, claim by claim |
+| It supports the sentence but is out of date | Validity dates |
+
+**Source correction.** The [33-term glossary](https://newsletter.systemdesign.one/p/llm-concepts) says that answer relevance measures retrieval and grounding. It measures only whether the answer addresses the question. An invented answer can be perfectly relevant. Faithfulness covers grounding, and recall@k covers retrieval; report all three.
 
 ## Agents
 
@@ -132,10 +153,10 @@ Reasons to split: separate contexts for parallel research, different permissions
 
 ## Evaluation
 
-Build this before tuning prompts.
+Build this before tuning prompts. In depth: [llm-evaluation-and-guardrails.md](llm-evaluation-and-guardrails.md).
 
 1. **Collect** 50-200 real cases, covering common, hard, adversarial and "should decline". Grow it from production failures.
-2. **Grade cheaply first**: exact match, schema, unit tests, database end state, citations exist.
+2. **Grade cheaply first**: exact match, schema, unit tests, database end state, citations exist. [One introduction](https://newsletter.systemdesign.one/p/ai-concepts) (2026) says assertions won't do for LLM output, so a model must judge. That holds for open text only; most systems have many properties that plain code can assert.
 3. **Model as judge** for open text: a rubric with separate yes/no items, reference answer if possible, judge from another model family. Check it against 100+ human labels (kappa, see [data](data-and-features.md)). Known biases: order, length, own style. Swap the order in pairwise tests.
 4. **Agents**: score the final state and safety violations; review the path for cost and loops. Repeat each task several times. With a 70% success rate per try, all of 3 tries succeed only 34% of the time.
 5. **Error bars**: 200 cases at 80% have a standard error of √(0.8 × 0.2 / 200) = 2.8 points, so a 3-point gain is noise. Use paired comparison.
@@ -168,7 +189,7 @@ Other levers: batch interfaces for work without a deadline, exact-match result c
 
 ## Guardrails and security
 
-**Assume prompt injection will succeed.** Any text the model reads (web page, email, document, tool result, image) can carry instructions, and no filter or prompt removes the risk. Design so that success does little:
+**Assume prompt injection will succeed.** Any text the model reads (web page, email, document, tool result, image) can carry instructions, and no filter or prompt removes the risk. **A trusted user doesn't make the input safe**: an honest request to summarise a page brings in whatever its author wrote ([source](https://newsletter.systemdesign.one/p/advanced-ai-concepts-for-software-engineers), 2026). Signing in keeps strangers out; it doesn't stop this. Test with hostile text planted in realistic documents and tool results, and score the attempted *action* as well as the reply. Design so that success does little:
 
 - Avoid giving one agent all three: private data, untrusted content, and a way to send data out. Remove one, or require a person.
 - Least privilege per task, short-lived credentials held outside the model, allow-listed domains.
@@ -203,7 +224,7 @@ A framework is optional: a model client, a retrieval function and the loop above
 
 ## Operating
 
-Trace every step: prompt version, model id, retrieved ids and scores, tool calls and arguments, tokens, latency, cost, outcome. Sample traces for human review weekly, tag failures, add them to the evaluation set. Release with shadow, canary and a switch back to the former prompt and model. Alert on cost per task, refusal rate, empty retrieval, tool error rate, steps per task, and judge score on sampled traffic.
+Trace every step: prompt version, model id, retrieved ids and scores, tool calls and arguments, tokens, latency, cost, outcome. Roll back a *set* (model, prompt, schema, index, code), because an old model with a new input format may not run. Sample traces for human review weekly, tag failures, add them to the evaluation set. Release with shadow, canary and a switch back to the former prompt and model. Alert on cost per task, refusal rate, empty retrieval, tool error rate, steps per task, and judge score on sampled traffic.
 
 ### Two internal support assistants
 

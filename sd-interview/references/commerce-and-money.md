@@ -1,8 +1,8 @@
 # Booking, commerce and money
 
-Designs: seat booking (BookMyShow), rail tickets (IRCTC), e-commerce (Amazon), payment gateway (Stripe), subscriptions (Adobe), stock exchange, personal finance (Mint). For ledgers, card rails and compliance in depth use `sd-payments-fintech`.
+Designs: seat booking (BookMyShow), hotel and home booking (Airbnb), rail tickets (IRCTC), e-commerce (Amazon), payment gateway (Stripe), subscriptions (Adobe), stock exchange, personal finance (Mint). For ledgers, card rails and compliance in depth use `sd-payments-fintech`.
 
-Contents: [Seats](#design-a-seat-booking-system-like-bookmyshow) · [Rail](#design-a-rail-ticket-system-like-irctc) · [E-commerce](#design-an-e-commerce-app-like-amazon) · [Payments](#design-a-payment-gateway-like-stripe) · [Subscriptions](#design-a-subscription-system-like-adobes) · [Exchange](#design-a-stock-exchange) · [Mint](#design-a-personal-finance-service-like-mint)
+Contents: [Seats](#design-a-seat-booking-system-like-bookmyshow) · [Hotels](#design-a-hotel-booking-system-like-airbnb-or-bookingcom) · [Rail](#design-a-rail-ticket-system-like-irctc) · [E-commerce](#design-an-e-commerce-app-like-amazon) · [Payments](#design-a-payment-gateway-like-stripe) · [Subscriptions](#design-a-subscription-system-like-adobes) · [Exchange](#design-a-stock-exchange) · [Mint](#design-a-personal-finance-service-like-mint)
 
 Three rules hold for the whole family: the scarce thing (seat, stock, balance) has one owner and changes by conditional write; every request that moves value has an idempotency key; and what you believe is reconciled against an outside record.
 
@@ -61,6 +61,56 @@ The expiry test inside the condition means that correctness does not wait for a 
 **Deep dive 3: the rush.** A waiting room gives each visitor a signed token with a random position at opening time (random, so faster networks do not win), and admits at the rate that the booking path can take, for example 500/s. Everything outside is static. Bots: account limits, proof of humanity at entry, one queue position per account.
 
 **Bottlenecks.** One show is one hot partition: 20k rows with short transactions is fine at a few thousand/s, and the waiting room keeps it there. **Follow-ups.** "Best available" (choose on the server; add randomness, so all do not fight for the same row), dynamic pricing, resale, general admission (a counter instead of seats).
+
+## Design a hotel booking system like Airbnb or Booking.com
+
+Like seats, with two differences: the item is a *room type for a range of nights*, and search matters far more than booking.
+
+**Scope.** Search by place, dates and guests; reserve; pay; cancel; owners edit rooms and prices. Quality: never more than the allowed number of rooms sold for any night; search under 500 ms; a booking confirmed in 2-3 s. Ask: pay now or at check-in, is overbooking wanted, one chain or a marketplace?
+
+**Estimates.** From the [article](https://newsletter.systemdesign.one/p/airbnb-system-design) (2026): Booking Holdings reported over 1.1 billion room nights in 2024. At 2 nights a stay that is 550M bookings a year, 1.5M a day, **17/s**. About 17M visits a day with 5 backend reads each is 1,000 reads/s. For 4.3M rooms in 85,000 hotels with 10 room types and a calendar of 730 days: 620M inventory rows, 62 GB at 100 B. The lesson is that a world-size business is a small write load, and that the bookings and the inventory can stay in one database with ordinary transactions.
+
+**Data model.**
+
+```
+room_types(hotel_id, room_type_id, name, capacity, amenities)
+inventory(hotel_id, room_type_id, night, total, reserved, price)     PK (hotel_id, room_type_id, night)
+reservations(reservation_id PK, user_id, hotel_id, room_type_id, check_in, check_out, rooms, state, amount, hold_expires)
+```
+
+Sell the *type* and give out the room number at check-in, as hotels do; that avoids fragmented calendars. For a private home, `total` is 1. Partition by `hotel_id` when you need to: every transaction stays inside one hotel.
+
+**API.** `GET /v1/search?place=&check_in=&check_out=&guests=`; `POST /v1/reservations {reservation_id, ...}`, where the client creates the ID; `POST /v1/reservations/{id}/cancel`.
+
+**High-level design.** Search service on its own index; reservation service with inventory in SQL; payment by provider and webhook; notifications from an outbox. The article keeps reservation and inventory in one database although the services are separate, and rejects a saga or two-phase commit at 17 writes/s.
+
+**Deep dive 1: reserve a range of nights.** Check-out day is not a night. A stay of 10-13 May needs three rows:
+
+```sql
+BEGIN;
+INSERT INTO reservations (...) VALUES (...) ON CONFLICT (reservation_id) DO NOTHING;
+-- 0 rows: the same request again, so ROLLBACK and return the first result
+UPDATE inventory SET reserved = reserved + 1
+WHERE hotel_id = :h AND room_type_id = :t
+  AND night >= :check_in AND night < :check_out
+  AND reserved + 1 <= total;            -- overbooking: total * 1.05, floored
+-- affected rows must equal the number of nights; otherwise ROLLBACK and answer 409
+COMMIT;
+```
+
+The insert comes first, so that a retry for the last room finds its own reservation instead of "sold out". The failure to describe in the interview is check-then-act: two requests both read "1 left", both book, both cards are charged. Two overlapping stays can deadlock if they lock nights in different order; lock with `SELECT ... ORDER BY night FOR UPDATE` first, or retry. For homes, PostgreSQL can also refuse overlaps with an exclusion constraint on (`home_id`, date range).
+
+Two different duplicates need two different defences: the client-made reservation ID stops one guest's double click; the condition on `reserved` stops two guests.
+
+**Deep dive 2: search over dates.** "Free for all nights from A to B" is expensive to ask of 620M rows for each result. Filter by geography and static features in the search index, with a coarse availability bitmap per room type (one bit per night) updated from inventory changes. Check the 20 or so visible results against the real inventory for price and rooms. The index may be seconds old; the reservation is the only truth, so "just sold" must be a friendly answer that offers alternatives.
+
+**Deep dive 3: payment.** Hold the nights with an expiry, authorise, then confirm, as in the seat design. If payment is due at check-in, store a payment token and define what happens when the card fails. Cancelling gives the nights back in the same transaction that changes the state, guarded by `state = 'CONFIRMED'`, so that cancelling twice frees them once.
+
+**Deep dive 4: overbooking.** Hotels accept 5-10% too many bookings because some guests do not come (the article's figure). Make it a setting per hotel and never apply it to a home. Someone must then own the case where everybody arrives.
+
+> Source note: the article goes from "500 GB or more with indexes" to needing sharding. One PostgreSQL server with a replica holds 500 GB and serves 17 writes/s with ease; what needs help is search. Its public part ends at the data model, so the schema, SQL and deep dives here are ours.
+
+**Bottlenecks and failures.** One hotel on New Year's Eve (a hot row, still only a few writes a second), a search index that lags (more "just sold"), outside channels that sell the same rooms (a channel manager is the owner of the count, or keep a reserve). Watch: 409 rate at checkout, index lag, holds expired, payments without a reservation. **Follow-ups.** Dynamic prices (store the quoted price with an expiry), instalments, reviews, split stays, several rooms in one order.
 
 ## Design a rail ticket system like IRCTC
 

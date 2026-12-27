@@ -1,6 +1,6 @@
 # Quorums
 
-Contents: The overlap rule · Why R + W > N is not linearizable · Making quorum reads linearizable · Availability and latency arithmetic · Sloppy quorums, hinted handoff, repair · Cassandra and DynamoDB in practice · Failures and monitoring
+Contents: The overlap rule · Why R + W > N is not linearizable · Making quorum reads linearizable · Availability and latency arithmetic · Sloppy quorums, hinted handoff, repair · Running hinted handoff · Cassandra and DynamoDB in practice · Failures and monitoring
 
 Topology choice (single leader, multi-leader, leaderless) belongs to sd-data-scaling. This file is about what a quorum does and does not guarantee.
 
@@ -57,8 +57,25 @@ Latency of a quorum is the q-th fastest reply, so majorities hide one slow node,
 
 - **Sloppy quorum**: if home replicas are unreachable, other nodes accept the write and keep a hint. This raises write availability and gives up the overlap guarantee until handoff completes.
 - **Hinted handoff** is best effort. Hints expire (Cassandra's `max_hint_window` is 3 h by default; check your version), and a longer outage needs repair.
+- Hints are weaker than replicas. The hint often has a single copy, so losing the node that holds it loses the write until repair. In Cassandra a stored hint does not count towards `QUORUM`: too few live replicas is an error to the client. Dynamo let the stand-in count.
 - **Read repair** fixes only keys that are read.
 - **Anti-entropy** compares Merkle trees and fixes cold data. In Cassandra, finish repair inside `gc_grace_seconds` (default 10 days). Otherwise a replica that missed a delete can bring the row back after others purged the tombstone.
+
+### Running hinted handoff
+
+A hint is the mutation plus target node, version and timestamp. The [pattern write-up](https://systemdesign.one/hinted-handoff/) (2023) is most useful on its costs, and quotes an engineer at InfluxData who says they would never build it again by choice.
+
+| Trouble | Why | Do |
+|---|---|---|
+| Healthy nodes slow down as more fail | they take their own writes and also journal for the missing | cap concurrent hints and disk; put hints on a separate volume |
+| The returning node falls over | every peer replays at once | throttle replay per node, stagger it, and keep the node out of reads until it has caught up |
+| Alerts nobody can act on | short hints are normal | alert on age of the oldest hint and on growth, not on existence |
+| Hints for nothing | node decommissioned or table dropped | delete the hints in the same procedure |
+| Old data returns | a hint outlives its tombstone or TTL | hint window well inside the tombstone grace period |
+
+Size it before trusting it: a node that takes 5,000 writes/s of 1 KB and is away for 3 h leaves 54 million hints, 54 GB, across its peers. Replayed at 10 MB/s in total that takes 1.5 h, while live writes continue. If that hurts, shorten the window and repair instead.
+
+It is a poor form of load shedding, because the work does not disappear; it moves to nodes that are already short of help. The alternative is a **durable log in front** (such as Kafka): each replica reads at its own pace, and a returning node simply continues from its offset. That costs one more system and makes every write asynchronous.
 
 ## Cassandra and DynamoDB in practice
 

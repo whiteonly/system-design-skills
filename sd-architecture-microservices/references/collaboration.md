@@ -116,6 +116,35 @@ Conditions: conflicts must be rare (optimistic checks abort and retry), and *eve
 
 Batching arithmetic: with 2 ms fixed overhead and 0.05 ms per item, single items cost 2.05 ms each (488/s); batches of 100 cost 7 ms (about 14,286/s), at the price of waiting for the batch to fill. Always bound by size *and* time.
 
+## Which pattern for which pain
+
+The names below are the 22 in a [field guide from July 2026](https://newsletter.systemdesign.one/p/microservices-design-patterns). Only its first seven explanations are public (gateway, database per service, breaker, events, discovery, retry, decomposition), so the advice here is this skill's own. Read it by pain, not as a checklist: each pattern repairs something that the split caused.
+
+| Pain | Pattern | Add it when | Depth |
+|---|---|---|---|
+| Where to cut | Decompose by business capability or subdomain | Before the first service | [boundaries-and-ddd.md](boundaries-and-ddd.md) |
+| Getting out of the monolith | Strangler fig; anti-corruption layer at the border | From the first extraction | [migration.md](migration.md) |
+| Packaging | One service instance per container | From the start | [twelve-factor.md](twelve-factor.md) |
+| Schema changes break others | Database per service | From the start, at least schema and credentials | [migration.md](migration.md) |
+| Clients know too many services | API gateway; backend for frontend if clients differ a lot | Second public service; BFF at the second kind of client | sd-api-design |
+| Finding instances | Service discovery, health check API | The platform usually supplies both | [discovery-and-mesh.md](discovery-and-mesh.md) |
+| Need an answer now | Remote call (REST, gRPC) with a deadline | Default for queries | sd-api-design |
+| Brief failures | Retry with back-off and jitter, one layer, idempotent calls only | First remote call | sd-reliability |
+| A slow neighbour takes you down | Circuit breaker, bulkhead | A dependency can hold your threads | sd-reliability |
+| Callers wait for work that they do not need | Event-driven messaging | Reactions, peaks | sd-messaging-events |
+| Database commit and event disagree | Transactional outbox | **With the first event** | sd-messaging-events |
+| Duplicate messages | Idempotent consumer | **With the first consumer** | sd-messaging-events |
+| A process spans services | Saga | Only if intermediate states are acceptable | below, and sd-consistency-transactions |
+| A page needs data from several services | API composition: call each owner and join in memory | Few owners, small results | sd-api-design |
+| Composition is too slow or must filter across services | CQRS: a read model fed by events | Measured need | sd-messaging-events |
+| Full history needed | Event sourcing | Audit or time travel is a requirement | sd-messaging-events |
+| Which service was slow? | Distributed tracing | Before the third service | sd-observability |
+| Same network code in many languages | Sidecar, service mesh | See the test in the mesh file | [discovery-and-mesh.md](discovery-and-mesh.md) |
+
+Patterns come in sets. Events without an outbox and idempotent consumers lose or repeat work. Retries without a breaker and a budget amplify an outage. Database per service without a plan for joins ends in direct reads of a neighbour's tables.
+
+Composition limit: listing 50 orders with customer names from another service is one call if the owner offers a batch lookup and 50 if not. Sorting orders *by* customer name cannot be done page by page at all; that is the moment for a read model.
+
 ## Most-used distributed system patterns
 
 | Pattern | Problem | Core idea | Depth |

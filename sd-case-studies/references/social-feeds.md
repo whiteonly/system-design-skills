@@ -4,7 +4,7 @@ Tags: [V] opened and checked December 2026, [S] secondary, [R] recalled.
 
 High Scalability posts are usually one writer's notes on a talk or interview. [V] there means the post says it, not that the company confirmed it.
 
-Contents: Twitter/X (timeline, early growth, images, stack, ranking), Facebook and Threads, Instagram, Pinterest, LinkedIn, Reddit, Tumblr dashboard, Flickr, others
+Contents: Twitter/X (timeline, early growth, images, stack, ranking), Facebook and Threads, Instagram, Pinterest, LinkedIn, Reddit, Bluesky, Hashnode, Tumblr dashboard, Flickr, others
 
 ## Twitter: timeline fan-out
 
@@ -161,6 +161,28 @@ Check: 2^41 ms = 69.7 years. (The original post says 41 years, a slip that some 
 
 Watch: clock steps backwards produce out-of-order or duplicate IDs; IDs reveal creation time.
 
+### Instagram: later scaling, processes and continents
+
+Source: [newsletter, June 2024](https://newsletter.systemdesign.one/p/instagram-infrastructure) [S]. Only the free part was available, and its performance chapter is cut off. The source gives no dates for these changes.
+
+**More users per server.** Python runs one process per core-bound worker because of its global lock, so memory limits how many processes fit. Two levers: rewrite stable, heavily used functions in Cython or C++, and move objects from private to shared memory when one copy is enough. Deleting unused code also frees memory, since every process loads it.
+
+**Feed data by continent.** One Cassandra cluster across the world makes quorums cross oceans. They run one cluster per continent holding that continent's users, plus a single replica in another region for disasters. Reads stay local; a regional failure is survived with extra latency.
+
+**Finding and moving a user's data**: a placement service, Akkio, sits beside the path.
+
+```text
+app ─► Akkio proxy ─► location cache ─(miss)─► small location table, copied to every region
+app ◄─ cluster for this user (kept by the app) ─► app then reads that cluster directly
+proxy also counts accesses per user and region; past a threshold, the data moves
+```
+
+- The lookup costs about 10 ms, and its result is remembered.
+- The location table can be replicated everywhere because it is small. The user data cannot.
+- The threshold stops a holiday from moving someone's data twice.
+
+**Transfer**: worthwhile when each record is used mostly from one place and full replication is too expensive. With two regions and modest data, replicate everything instead. Remembered locations go stale after a move, so the old cluster must reject or redirect [R].
+
 ## Pinterest: sharding by hand
 
 Source: [High Scalability, April 2013](http://highscalability.com/blog/2013/4/15/scaling-pinterest-from-0-to-10s-of-billions-of-page-views-a.html) [V], notes on a talk by two of its engineers; also a [May 2012 update](http://highscalability.com/blog/2012/5/21/pinterest-architecture-update-18-million-visitors-10x-growth.html) [V] and a [talk](https://www.youtube.com/watch?v=jQNCuD_hxdQ&list=RDhnpzNAPiC0E&index=11).
@@ -219,6 +241,10 @@ Source: [A Brief History of Scaling LinkedIn, 2015](https://www.linkedin.com/blo
 
 Also listed: [presence platform](https://engineering.linkedin.com/blog/2018/01/now-you-see-me--now-you-dont--linkedins-real-time-presence-platf) (see messaging-realtime.md).
 
+**After 2015** ([newsletter retelling, October 2023](https://newsletter.systemdesign.one/p/scalable-software-architecture) [S], 930 million members): the stages above, then copies of the data in several data centres with users sent to a near one, and a move from JSON to Protocol Buffers between services once serialisation became a bottleneck. JSON over HTTP had been the right start, because it let teams decouple. The binary format came when measurement showed the cost.
+
+> Source correction: the retelling presents caching as simply the right choice. LinkedIn's own 2015 history says many mid-tier caches were later removed.
+
 ### LinkedIn: one platform for member settings
 
 Source: [Building member trust through a settings platform, May 2019](https://engineering.linkedin.com/blog/2019/05/building-member-trust-through-a-centralized-and-scalable-setting) [V]. Written while the migration was still in progress, so the results are expectations.
@@ -256,7 +282,53 @@ Core, from a guide that says details may be out of date [S]: Fastly CDN → load
 
 Lesson: when access is recent-heavy, partitioning by a monotonic ID is a cache-locality technique, not only a retention one.
 
+**Lists and votes** ([newsletter, July 2025](https://newsletter.systemdesign.one/p/reddit-architecture) [S]; only the free part was available, and it describes an earlier period without dates):
+
+- A listing is a cached array of post IDs with their rank, computed by workers when posts or votes arrive and never by sorting the posts table on a page view. Popular lists are also kept in Cassandra so that they survive a cache loss.
+- Many workers changing one list must not overwrite each other, so each read-change-write took a ZooKeeper lock. At peak, workers spent their time waiting for locks and votes sat in the queue for *hours*. Adding workers made it worse.
+- **Fix**: split the vote queue by subreddit ID modulo N. Workers on different queues rarely want the same lock, and the same number of workers kept up.
+
+**Transfer**: when more consumers slow a queue down, look for a shared lock and partition the queue by whatever is being locked. Two limits: one huge subreddit still fills one queue, and a list that spans subreddits, such as a front page, is still touched from several queues. A changed N also needs a drain or a hand-over.
+
 Reddit's 2023 outage is in [incidents-reversals.md](incidents-reversals.md).
+
+## Bluesky: public data, separate indexes
+
+Source: [newsletter, January 2025](https://newsletter.systemdesign.one/p/how-does-bluesky-work) [S], written from the team's documentation. The main walkthrough was free; the ending was not. Official names are added in brackets [R].
+
+Bluesky is one application on an open protocol, AT Protocol. The aim is that no single operator controls identity, data, feeds and moderation at once.
+
+| Part | Job |
+|---|---|
+| Data server [PDS] | Holds each user's repository in its own SQLite file, plus media; signs users in; proxies their requests |
+| Crawler [relay] | Subscribes to all data servers over WebSocket and merges their changes into one stream. It keeps no index |
+| Index server [AppView] | Consumes the stream, counts likes and followers, builds timelines. Go, ScyllaDB, Redis |
+| Feed generators, labellers | Separate services on the same stream, which others may run |
+
+**The key rule**: a user writes only to their own repository. A like is stored with the person who liked, a follow with the follower. So no write crosses servers, a repository can move to another host, and every total ("how many likes?") is *derived*, like a search engine counting links. An index can be rebuilt from the repositories.
+
+- **A feed returns only post IDs.** The index server fills in content. A third party can therefore run a ranking algorithm without holding the data. Over 50,000 custom feeds existed.
+- **Moderation produces labels, not deletions.** A service attaches a label, and each user chooses to hide, warn or show. The choice travels with the request as a header.
+- **Identity**: a permanent identifier [DID] plus a changeable, domain-based handle. Posts refer to the identifier, so renaming breaks nothing.
+- **Video**: up to 90 seconds, HLS in 5-second segments behind a CDN. Views are counted by requests for the master playlist, and watch time by the last segment fetched.
+
+**"Followed by people you know"** is the intersection of the people I follow and the followers of the profile. One query per followed account does not scale. An in-memory graph service held both sets per user; replacing long identifiers with 64-bit integers saved memory, and roaring bitmaps then saved more and made start-up faster. They choose a format per block of IDs: sorted array if sparse, bit array if dense, runs if contiguous (sd-databases has the structure).
+
+**Cost**: likes and counts lag; anyone running an index must process the whole network; everything in a repository is public. **Fits** when users must be able to leave with their data, or outsiders must build on it. An ordinary product with one operator gains little from the extra parts.
+
+> Source corrections: (1) The article credits one data server with 6 million repositories for $150 a month. That matches a published 2024 test of running a *relay*, not a data server [R]; do not size user storage from it. (2) It says a custom domain is proved by placing a public key in a DNS record. The record holds the user's permanent identifier (DID) [R]. (3) It uses the post's timestamp as a unique paging cursor. Timestamps can repeat, so pair them with an ID.
+
+## Hashnode: a feed for a small team
+
+Source: [newsletter, January 2024](https://newsletter.systemdesign.one/p/feed-architecture) [S]. A blogging platform with 2.3 million developers and hundreds of new articles a day. Few writes and many reads: the easy end of the feed problem, and closer to most products than Twitter is.
+
+- **A score, not a model.** Likes, views and comments are normalised so that big numbers do not crowd out the rest, and an article already shown to this reader drops in rank. Explainable, and cheap to change.
+- **Precompute for active users only**, meaning those who logged in during the last few days. The result sits in Redis, so opening the home page is one read.
+- **Serverless**: publish and like events go to EventBridge; one Lambda function finds the author's active followers from a metadata cache; Step Functions then runs one function per feed in parallel. The step engine handles the tracking, so the functions stay simple. Articles are in MongoDB.
+
+The article says the cache layout is unknown and *suggests* a Redis list of a few hundred article IDs per user, article data in a separate cache fetched with one multi-get, and merging famous authors at read time. Treat those as the author's advice and not as Hashnode's design.
+
+**When this stops fitting**: cost follows publishes x active followers. 500 articles a day to 2,000 active followers each is 1 million recomputations a day, which is fine. At Twitter's volume, always-on workers are far cheaper than one function call per feed.
 
 ## Tumblr: dashboard inbox in cells
 

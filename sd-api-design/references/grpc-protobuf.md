@@ -27,6 +27,14 @@ Each field is a tag, `(field_number << 3) | wire_type`, then a value. `int32 id 
 - Field names are not on the wire, so binary data is unreadable without the schema.
 - Serialisation is not canonical: do not hash or sign re-serialised messages.
 
+**Case: LinkedIn changes the codec and keeps the framework (2023, retold in [this article](https://newsletter.systemdesign.one/p/protocol-buffers-vs-json)).** Services talked JSON through the Rest.li framework, and text size and parsing had become a bottleneck with billions of requests a day.
+- *Action*: Protobuf support went into Rest.li itself, every service was redeployed on the new framework version, and the format was then released slowly through client configuration.
+- *Result*: p99 latency fell by 60% **for large payloads**, and average throughput rose 6.25% for response payloads. The second number is the better guide to a typical service.
+- *Copy this*: teach every server to read the new format before any client sends it, make the switch a config flag so rollback needs no deploy, and leave the call sites alone. Adopting Protobuf does not require adopting gRPC.
+- *Does not transfer* to small payloads, or to time spent in a database. The article also cites an Auth0 study in which JavaScript talking to Java gained only about 4% over compressed JSON, while pairs without JavaScript were 6 times faster than JSON. Measure per language pair.
+
+*Source corrections*: the article credits separate metadata for letting Protobuf skip fields. What allows it is on the wire: each tag carries a wire type, so a parser knows how many bytes to jump over without the schema. It also says JSON has no schema validation; JSON Schema and OpenAPI provide it, but nothing forces you to use them.
+
 ### Presence
 
 In proto3 a plain scalar set to its default is indistinguishable from unset. Mark a field `optional` when "0" and "not provided" differ (most updates). Editions (2023 onward) replace the proto2/proto3 split and make presence a per-field feature.

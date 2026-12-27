@@ -40,6 +40,8 @@ If the user gives little context, assume a merchant or marketplace using a PSP w
 | Situation | Choose | Flip when |
 |---|---|---|
 | Normal online business | One PSP, hosted fields or redirect | Approval, cost or outage risk at volume justifies a second PSP |
+| First version, few products | Hosted checkout page, webhooks and ledger as usual | You need your own flow or saved cards |
+| Tempted to process cards yourself | Interchange-plus pricing, local acquiring, second PSP first | Very large volume, or payments is the product |
 | Need PSP portability | Network tokens or a third-party vault | You are the PSP: build a vault |
 | Marketplace paying sellers | PSP's platform product (split + payouts + KYC) | Margins and scale justify your own licence and ledger-led payouts |
 | Physical goods | Authorise at order, capture at shipment | Digital delivery: capture at once |
@@ -83,7 +85,7 @@ If the user gives little context, assume a merchant or marketplace using a PSP w
 
 | File | Read when |
 |---|---|
-| `references/architecture.md` | Designing a payment system end to end: actors, pay-in, pay-out, data model, e-commerce flow, sizing, degradation, real systems (Nubank, Monzo), learning path |
+| `references/architecture.md` | Designing a payment system end to end: actors, build or integrate, pay-in, pay-out, data model, e-commerce flow, sizing with provider limits, degradation, flash sales, real systems (Nubank, Monzo, Razorpay), learning path |
 | `references/card-payments.md` | Authorisation, capture, clearing, settlement, ISO 8583, declines, fees, 3-D Secure, stored cards, Apple Pay, Google Pay |
 | `references/bank-rails.md` | ACH files and returns, wires, SWIFT and ISO 20022, FedNow/RTP/SEPA, UPI |
 | `references/payment-correctness.md` | Double charges, idempotency, state machines, timeouts, webhooks, multi-PSP failover, testing |
@@ -94,7 +96,7 @@ If the user gives little context, assume a merchant or marketplace using a PSP w
 | `references/subscriptions-billing.md` | Plans, renewals, proration, dunning, usage metering, entitlements |
 | `references/wallets-qr-fx.md` | Stored balances, QR and scan to pay, currency conversion, quotes, FX exposure |
 | `references/blockchain-wallets.md` | Key custody, deposits, withdrawals, stablecoins, Web3 claims |
-| `references/stock-exchange.md` | Matching engine, sequencer, order types, stop-loss, low latency, market data, brokers |
+| `references/stock-exchange.md` | Matching engine, sequencer, order types, stop-loss, low latency, ring buffers, FIX/ITCH/OUCH, gateway fairness, market data, brokers |
 | `references/sources.md` | All source links; search by company or topic |
 
 A typical "design a payment system" needs `architecture.md`, `payment-correctness.md` and `ledger.md`; add the rail in question. Do not load everything.
@@ -131,6 +133,10 @@ Fees, limits, deadlines and thresholds change often. Before a user relies on one
 - Believing that a PSP removes PCI duties entirely.
 - Describing a stop price as a guaranteed sale price.
 - Using "no disk" in an exchange design without replication.
+- Numbering new orders and cancels in separate streams, which loses their relative order.
+- Hard-coding how many days an authorisation lasts, or shipping on authorised as if captured.
+- Letting webhook workers use up the PSP's API quota that checkout needs.
+- Relying on autoscaling for a sale whose start time is known.
 - Making a card approval wait for enrichment, notifications or the feed.
 - Leaving the customer ID off ledger rows and events, which makes later sharding a rewrite.
 - Replaying late payments by arrival order when fees or interest depend on business date.

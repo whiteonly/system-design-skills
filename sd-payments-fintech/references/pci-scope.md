@@ -28,6 +28,10 @@ An unkeyed hash of a PAN is not protection. Knowing the BIN (6 digits) and last 
 
 Service providers and the largest merchants (commonly above 6 million transactions a year per brand) need a formal assessment and report.
 
+**Mobile apps** follow the same idea. In [Uber's case](https://newsletter.systemdesign.one/p/payment-system-design) (2026, public part; the title gives 30 million transactions a day, about 347/s on average) the provider's SDK inside the app collects the card and sends it straight to the provider together with context such as the account. The app and Uber's servers only see a reusable token tied to that merchant. Do not log SDK screens, block screenshots of the card form, and keep the SDK current.
+
+**Source correction**: the article calls a stolen token useless. It is useless to *another* merchant. Someone who also has your API key, or has taken over the customer's account in your app, can charge it. So protect provider keys as you would card data, bind each token to its customer on the server, and ask for step-up on a new device or an unusual amount.
+
 **Scripts on payment pages.** Skimming code injected through a tag manager or third party (Magecart) is the main threat to e-commerce. Requirements 6.4.3 (authorise, justify and verify the integrity of scripts) and 11.6.1 (detect changes to headers and scripts) address it. SAQ A no longer lists them but instead requires confirming that the site is not susceptible to script attacks affecting the payment; [FAQ 1588](https://www.pcisecuritystandards.org/faqs/1588/) explains ways to meet that, and related guidance was reported revised in August 2026, so check the text. Practical: a separate minimal checkout page, no marketing tags, strict Content Security Policy, subresource integrity where the script is stable, and change alerts.
 
 ## Building a card vault

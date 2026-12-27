@@ -54,6 +54,7 @@ Recommend copying the design only if most answers are yes. A "no" on 1, 2 or 5 u
 | One relational database is at its limit | Figma's order: bigger box → replicas and pooling → split by table group → shard | The data is truly key-value, or a managed distributed SQL migration fits the runway |
 | Hot keys or thundering herds | Facebook leases, Discord coalescing, Facebook Live edge queueing | Load is evenly spread; then plain capacity is enough |
 | Social feed | Twitter's hybrid of push and pull | Follower counts are bounded: push only. Very low read rate: pull only |
+| Fixed-time sale or launch | SeatGeek's waiting room at the CDN; Shopify's pods and early refusal; Hotstar's pre-warming | Demand is high but spread out: autoscale and cache |
 | Millions of idle connections | WhatsApp, Slack gateway servers, Netflix Zuul Push | Updates are rare enough for polling or OS push |
 | Video upload and playback | Managed transcoding, then the Netflix/YouTube ideas one at a time | Volume makes encode or egress the largest bill |
 | "Should we build our own X?" | Dropbox Magic Pocket, YouTube VCU, Slack choosing Vitess | Nearly always buy or adopt, unless X is a top cost at stable, huge scale |
@@ -64,21 +65,21 @@ Recommend copying the design only if most answers are yes. A "no" on 1, 2 or 5 u
 | File | Read it when |
 |---|---|
 | [lessons-index.md](references/lessons-index.md) | First stop for "who solved this before?" Pattern to company lookup, and an A-Z of every company listed |
-| [using-cases.md](references/using-cases.md) | Judging whether to copy a design, writing a precedent brief, grading a source, a worked example |
-| [social-feeds.md](references/social-feeds.md) | Twitter/X, Facebook, Threads, Instagram, Pinterest, LinkedIn settings, Reddit, Tumblr, Flickr |
-| [messaging-realtime.md](references/messaging-realtime.md) | Discord, Slack, WhatsApp, Telegram, push notification systems, presence (LinkedIn), Messenger, Riot chat, LINE |
-| [marketplaces-commerce.md](references/marketplaces-commerce.md) | Uber, Airbnb, Shopify, McDonald's, Amazon, Zerodha, Tinder, integration platforms |
+| [using-cases.md](references/using-cases.md) | Judging whether to copy a design, writing a precedent brief, grading a source, growth-ladder tutorials, a worked example |
+| [social-feeds.md](references/social-feeds.md) | Twitter/X, Facebook, Threads, Instagram, Pinterest, LinkedIn, Reddit, Tumblr, Flickr, Bluesky, Hashnode |
+| [messaging-realtime.md](references/messaging-realtime.md) | Discord, Slack, WhatsApp, Telegram, push notification systems, presence (LinkedIn), Messenger, Riot chat, LINE, WeChat, Hotstar's emoji stream, Canva, Google Docs |
+| [marketplaces-commerce.md](references/marketplaces-commerce.md) | Uber, Lyft, Apple AirTag, Airbnb, Shopify, SeatGeek's waiting room, McDonald's, Amazon, PayPal, Zerodha, Tinder, Zapier and integration platforms |
 | [netflix.md](references/netflix.md) | Netflix API layer, Java, caching, databases, delivery pipeline, resilience culture |
-| [video-pipelines.md](references/video-pipelines.md) | Building video upload, transcoding, packaging, CDN and live; YouTube, Facebook Live, Egnyte, Justin.tv |
-| [lean-and-storage.md](references/lean-and-storage.md) | Stack Overflow, Levels.fyi, Figma, Dropbox, Medium, Evernote: small teams, database growth, own hardware |
+| [video-pipelines.md](references/video-pipelines.md) | Building video upload, transcoding, packaging, CDN and live; YouTube, Facebook Live, Egnyte, Justin.tv, Disney+ launch, Hotstar, GIPHY, Zoom calls |
+| [lean-and-storage.md](references/lean-and-storage.md) | Stack Overflow, Levels.fyi, Khan Academy, Figma, Dropbox, Medium, Evernote: small teams, database growth, own hardware |
 | [classic-papers.md](references/classic-papers.md) | MapReduce, GFS, Bigtable, Dynamo, Chubby, ZooKeeper, Spanner, Dapper, Kafka, Memcache, TAO, Haystack |
 | [classic-papers-measurements.md](references/classic-papers-measurements.md) | You need a number from one of those papers: measured results with their test conditions, and errors in the printed figures |
 | [open-source-systems.md](references/open-source-systems.md) | ZooKeeper, Kafka, HDFS, HBase, Cassandra, MongoDB, Memcached, Redis, Storm, Spark: purpose, limits at the date of the source, what changed since; scaling patterns |
 | [web-scale-classics.md](references/web-scale-classics.md) | DataSift, ESPN, early Google, Playfish, PlentyOfFish, Salesforce, TripAdvisor, Riot Games, eBay: rule filtering, live-event caching, write-heavy sharding, tenant cells, late sharding, plugin clients, API gateways, pull workers |
 | [incidents-reversals.md](references/incidents-reversals.md) | Outages with public postmortems, and companies that undid a popular decision |
-| [developer-platforms.md](references/developer-platforms.md) | Monorepos, clone times, CI/CD at Uber and Netflix, automated repair at Meta, test runs at Yelp |
+| [developer-platforms.md](references/developer-platforms.md) | Monorepos, clone times, CI/CD at Uber and Netflix, automated repair and internal serverless (XFaaS) at Meta, test runs at Yelp |
 | [talks-and-blogs.md](references/talks-and-blogs.md) | What to watch or read, engineering blog list, finding a primary source or a dead link |
-| [sources.md](references/sources.md) | All 286 source links; those that returned "not found" are marked. Search by company name; do not read it whole |
+| [sources.md](references/sources.md) | All 324 source links; those that returned "not found" are marked. Search by company name; do not read it whole |
 
 ## Going deeper
 

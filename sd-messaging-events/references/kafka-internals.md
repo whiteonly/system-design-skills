@@ -82,6 +82,8 @@ Cluster metadata is itself a log, `__cluster_metadata`, replicated by Raft among
 - Run dedicated controllers in production (`process.roles=controller`). Combined mode is for development.
 - Three controllers survive one failure, five survive two.
 - Losing the controller quorum does not stop existing leaders from serving, but blocks elections, topic changes and ISR updates, so it soon becomes an outage.
+- Consensus runs only here. The active controller picks partition leaders and writes the decision to the metadata log; partitions themselves replicate by ISR. Redpanda instead runs one Raft group per partition ([Kafka overview by a committer](https://newsletter.systemdesign.one/p/how-kafka-works), September 2025). ISR needs only f+1 copies to survive f losses where Raft needs 2f+1, but must wait for its slowest in-sync member; Raft waits for the fastest majority.
+- A broker proves it is alive by heartbeats to the active controller. When they stop, it is fenced and its leaderships move. This sets the length of the write pause after a crash.
 - Watch `ActiveControllerCount` (sum must be 1), metadata lag on brokers and `LastAppliedRecordLagMs`.
 
 ZooKeeper-era example: [Yelp](https://engineeringblog.yelp.com/2019/01/migrating-kafkas-zookeeper-with-no-downtime.html) (2019) moved Kafka off a shared ZooKeeper without downtime. New nodes joined the old ensemble and copied its data, Kafka was pointed at them, then firewall rules cut the ensemble in two. The mechanics are obsolete, the lessons are not: give the coordination layer its own machines; mark the step that cannot be undone (here, the cut); rehearse on disposable clusters with numbered messages, so that loss shows; and ask whether a short planned stop would do. Their simpler route, copying ahead and then only the changes, had cut downtime from 25 minutes to under 2.
@@ -89,6 +91,8 @@ ZooKeeper-era example: [Yelp](https://engineeringblog.yelp.com/2019/01/migrating
 ## Consumer groups and rebalancing
 
 A **group coordinator** broker manages membership and stores commits in the compacted topic `__consumer_offsets` (50 partitions by default).
+
+A group's name is hashed to one of those partitions, and the broker leading it is that group's coordinator. So coordination load spreads over the cluster, but a group that commits very often burdens one broker, and losing that broker pauses commits for *its* groups only. The protocol is generic: Kafka Connect workers and Streams instances use it to share out tasks, so rebalance problems appear there too.
 
 | Setting | Default | Controls |
 |---|---|---|
@@ -169,11 +173,27 @@ Source corrections to that post (updated 2025, but the core is from 2017). It sa
 
 With `remote.storage.enable=true` on a topic, closed segments are copied to object storage and local disk keeps only `local.retention.ms`. Benefits: cheap long retention, and faster rebalancing, since only local data moves. Caveats: old reads are slower, compacted topics are not supported (check your version), and you need a remote storage plugin, as Kafka ships the interface.
 
+**When it pays.** The [2025 overview](https://newsletter.systemdesign.one/p/how-kafka-works) works through 1 GiB/s of writes, 7 days and three copies: 1,772 TiB, or 17.7 TiB on each of 100 brokers, before free space. With 12 hours local, brokers hold 127 TiB in total and about 591 TiB sits once in object storage. It estimates more than a tenfold saving on stored data. The gain in operations is often larger: replacing a broker copies hours of data, not a week.
+
+**What comes after it.** Two directions the overview names as in progress:
+- *Diskless topics* write straight to object storage with no partition leader. That removes cross-zone replication traffic, for which it cites savings above 90%, and costs latency, since a write waits for an object store. They fit logs and telemetry, not request paths.
+- *Iceberg topics* keep the stream in an open table format, so analytics reads the same files without a copy job.
+
+Several products already offer such designs behind the Kafka protocol (WarpStream, AutoMQ, Aiven Inkless and others). Protocol compatibility does not mean equal latency, transactions or compaction, so test those three.
+
 ## Kafka Connect and Streams
 
 **Connect** runs source and sink connectors as distributed tasks with stored offsets. Use it for standard integrations instead of custom consumers. Set `errors.tolerance=all` only together with a dead-letter topic, or bad records vanish.
+Its motive is arithmetic: N systems that all exchange data need up to N × (N − 1) one-way pipelines, against 2N connectors through a central log.
 
 **Streams** is a library with RocksDB state backed by changelog topics. Standby replicas shorten recovery. Compare engines in `batch-and-stream-processing.md`.
+
+**Source corrections to the 2025 overview.** Several details are recalled here; check them for your version.
+- It gives 6 seconds without heartbeats before a broker is fenced. The KRaft default, `broker.session.timeout.ms`, is 9 seconds.
+- It calls replication factor 3 the default. It is the common *choice*; the broker default for new topics is 1, so set it.
+- It says reads come from leader and followers. Consumers use the leader unless you set `replica.selector.class` on brokers and `client.rack` on clients.
+- It lists queue semantics as work in progress. Share groups have since shipped (above).
+- It says a restarted producer gets its ID back with a higher epoch. That needs a configured `transactional.id`; a plain idempotent producer receives a new ID and cannot recognise its earlier sends.
 
 ## Level 5: where to go next
 

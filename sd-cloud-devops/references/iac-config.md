@@ -32,6 +32,8 @@ config (.tf) --\
 state file  ---/
 ```
 
+Three parts share the work ([deep dive, November 2026](https://newsletter.systemdesign.one/p/how-terraform-works-internally), free part only). **Core** reads configuration and state, builds the graph and decides. **Providers** are separate processes that Core calls over gRPC; they know the schemas and the cloud API. The **backend** stores state and, if it can, locks it. So an error with an HTTP status usually comes from the provider or the cloud, a cycle or type error from Core, and a lock or access error before any plan from the backend. A remote backend moves only the *state*; commands still run where you type them, with your credentials, unless remote execution is set up too.
+
 1. **init**: download providers and modules, configure the backend. Commit `.terraform.lock.hcl`.
 2. **plan**: read real resources, compare three things (config, recorded state, reality), print create, update, replace, destroy.
 3. **apply**: walk the graph in parallel (10 by default), updating state after each resource. **There is no transaction**: a failure half-way leaves a partial result; fix and re-apply.
@@ -64,6 +66,17 @@ moved {                         # refactor without destroy/create
 }
 ```
 
+### Dependencies
+- **References create order.** `vpc_id = aws_vpc.main.id` is enough; files are only for readers, since all `.tf` files in a directory are one configuration. A pasted ID breaks the link silently: it works until the VPC is replaced.
+- **`depends_on` is for effects that no reference shows**: an instance whose start-up script needs a policy attachment. Put it on the narrowest resource. On a whole module it makes everything inside wait and delays its data sources until apply, so plans fill with "known after apply".
+- **A cycle is an error.** The usual one: two security groups that name each other in inline rules. Create both groups empty, then add the rules as separate resources.
+- **Destroy runs in reverse.** `create_before_destroy` turns the order round for replacements and needs names that can exist twice (`name_prefix`).
+- `terraform graph` prints the graph when the order surprises you.
+
+**Deleting a block deletes the object.** The state still knows it, so the next plan proposes destroy. To stop managing something without deleting it, use a `removed` block with `lifecycle { destroy = false }` (Terraform 1.7 or later) or `terraform state rm`. Data sources are the opposite case: they only read, so removing one changes nothing in the cloud.
+
+> **Source correction.** The deep dive says that Terraform hides sensitive values in command output. It hides only what a provider or you marked `sensitive`. A password placed in an ordinary argument, such as a start-up script, appears in the plan and in CI logs. Saved plan files hold values in readable form too, so treat them like state.
+
 ### Structure
 - **Split state by blast radius and rate of change**: network, data, cluster, each service; each per environment. A plan over 1,000 resources is slow (rate-limited refresh) and frightening.
 - Separate directories (or stacks) per environment over CLI workspaces for prod/non-prod: different credentials and backends.
@@ -90,6 +103,43 @@ CDK for Terraform was discontinued by HashiCorp in late 2025 (recalled; verify):
 ## GitOps
 
 Git holds the desired state; an agent **inside** the cluster pulls and reconciles it continuously (Argo CD, Flux). Gains: CI needs no cluster credentials, drift is corrected, history is audit, rollback is `git revert`, a cluster can be rebuilt from Git.
+
+### How Argo CD does it
+The four OpenGitOps principles are: declarative, versioned and immutable, pulled automatically, continuously reconciled ([deep dive, October 2026](https://newsletter.systemdesign.one/p/how-argocd-works-gitops-kubernetes), free part only). The last one is what a pipeline cannot offer: it knows nothing about the cluster after its job ends.
+
+| Component | Job | If it fails |
+|---|---|---|
+| Application controller | Compares rendered manifests with live objects, syncs | Nothing is deployed or corrected; workloads keep running |
+| Repo server | Clones Git, renders Helm, Kustomize, Jsonnet | Status "Unknown", no syncs. Heavy charts need CPU and memory here |
+| API server | UI, CLI, login, permissions | No UI; reconciliation goes on |
+| Redis | Cache of manifests and cluster state | Slower; it is rebuilt |
+| Notifications controller | Alerts on failed sync or bad health | Silence, so monitor the metrics too |
+
+```yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata: { name: checkout-prod, namespace: argocd }
+spec:
+  project: shop                    # limits repos, clusters, namespaces and kinds
+  source: { repoURL: https://git.example.test/shop/deploy.git, path: envs/prod/checkout, targetRevision: main }
+  destination: { server: https://kubernetes.default.svc, namespace: checkout }
+  syncPolicy:
+    automated: { selfHeal: true, prune: false }
+    syncOptions: [ServerSideApply=true, RespectIgnoreDifferences=true]   # without the second, a sync still resets replicas
+  ignoreDifferences:
+  - { group: apps, kind: Deployment, jsonPointers: [/spec/replicas] }   # owned by the HPA
+```
+
+Three switches that are often taken for one: **automated** applies new commits; **selfHeal** also reverts manual changes in the cluster; **prune** deletes what was removed from Git. With `automated` alone, a `kubectl edit` is reported and stays. During an incident, turn off automation for that one application, or your fix is undone within seconds; commit the fix, then turn it on again.
+
+### Push or pull: what really gets safer
+With push, CI holds cluster credentials next to every third-party action and build script, so a hostile dependency can use them. With pull, CI needs only the right to change Git, and the agent's rights stay in the cluster.
+
+> **Source correction.** The deep dive concludes that a compromised pipeline can then do little, as it only changes desired state. With automatic sync, desired state *is* production: whoever can write to the environment repo can deploy any image within minutes. The gain is real only with these additions:
+> - CI opens a pull request, or may change only the image digest; protected branch, required review, no force push. Git history is evidence only while nobody can rewrite it, and author names prove nothing without signed commits.
+> - Admission checks the image signature, so a digest that your pipeline did not build is refused.
+> - An `AppProject` per team limits namespaces and forbids cluster-wide kinds.
+> - Argo CD is now the prize. If one instance manages many clusters, it stores credentials for all. Use single sign-on, no shared admin account, no public UI, and separate instances for production.
 
 Practical design:
 - App repo builds the image; a bot updates the digest in an **environment repo**. Keep them separate so CI does not trigger itself.

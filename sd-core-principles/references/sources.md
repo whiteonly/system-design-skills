@@ -1,6 +1,6 @@
-# Sources (261 links)
+# Sources (272 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -326,3 +326,22 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Yahoo Engineering Blog](http://yahooeng.tumblr.com/)
 - [Yelp Engineering Blog](http://engineeringblog.yelp.com/)
 - [Zynga Engineering Blog](https://www.zynga.com/blogs/engineering)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design fundamentals
+
+- [Back of the Envelope](https://systemdesign.one/back-of-the-envelope/)
+- [Amazon Frugal Architecture Explained](https://newsletter.systemdesign.one/p/frugal-architecture)
+- [11 System Design Concepts Explained, Simply](https://newsletter.systemdesign.one/p/11-system-design-concepts-explained)
+- [114 System Design Concepts - Part 1](https://newsletter.systemdesign.one/p/system-design-concepts) (public part only)
+- [114 System Design Concepts - Part 2](https://newsletter.systemdesign.one/p/system-design-core-concepts) (public part only)
+- [114 System Design Concepts - Part 3](https://newsletter.systemdesign.one/p/system-design-fundamentals) (public part only)
+- [15 Pitfalls That Break Cloud Systems](https://newsletter.systemdesign.one/p/cloud-system-design) (public part only)
+- [The Entire Computer Science Stack, Explained In 51 Images](https://newsletter.systemdesign.one/p/computer-science-101) (public part only)
+- [10 System Design Patterns](https://newsletter.systemdesign.one/p/system-design-patterns) (public part only)
+- [Scalability Patterns - Part 1](https://newsletter.systemdesign.one/p/scalability-patterns-system-design) (public part only)
+- [50 System Design Tradeoffs](https://newsletter.systemdesign.one/p/system-design-tradeoffs) (public part only)

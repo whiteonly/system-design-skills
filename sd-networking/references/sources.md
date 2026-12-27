@@ -1,6 +1,6 @@
-# Sources (82 links)
+# Sources (90 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -129,3 +129,19 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Azure DNS](https://azure.microsoft.com/en-in/services/dns)
 - [NS1](https://ns1.com/products/managed-dns)
 - [142.251.46.238](http://142.251.46.238/)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design fundamentals
+
+- [How to Troubleshoot if You Can’t Access a Particular Website?](https://systemdesign.one/how-to-troubleshoot-if-you-cannot-access-a-website/)
+- [What Happens When You Type a URL Into Your Browser?](https://systemdesign.one/what-happens-when-you-type-url-into-your-browser/)
+- [How DNS Works](https://newsletter.systemdesign.one/p/what-is-a-dns-server-and-how-does-it-work) (public part only)
+- [Must Know HTTP Headers](https://newsletter.systemdesign.one/p/http-headers) (public part only)
+- [HTTP1 vs HTTP2 vs HTTP3 - Part 1](https://newsletter.systemdesign.one/p/http-concepts-explained)
+- [HTTP1 vs HTTP2 vs HTTP3 - Part 2](https://newsletter.systemdesign.one/p/http2-vs-http3-explained) (public part only)
+- [Networking Concepts - Part 1](https://newsletter.systemdesign.one/p/networking-fundamentals-software-engineers) (public part only)
+- [Networking Concepts - Part 2](https://newsletter.systemdesign.one/p/computer-networking-fundamentals-for-software-engineers)

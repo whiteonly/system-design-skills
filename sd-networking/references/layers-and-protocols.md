@@ -26,6 +26,8 @@ TLS, QUIC and HTTP/2 do not sit neatly in OSI boxes. TLS runs over layer 4 and s
 - One IP packet normally becomes one frame. The link layer does not chop packets up. Splitting happens in TCP (segmentation to MSS) or, undesirably, in IP fragmentation.
 - Hosts on the same subnet still use IP. Only the *router* is skipped, since the sender resolves the peer's MAC directly.
 
+Switching, ARP, DHCP, gateways and routing protocols are in [local-network-and-routing.md](local-network-and-routing.md).
+
 ## Encapsulation, step by step
 
 An HTTP request from `10.0.1.5` to a server on the internet:
@@ -37,7 +39,29 @@ An HTTP request from `10.0.1.5` to a server on the internet:
 5. Each router strips the frame, decrements TTL, picks the next hop by longest prefix match and writes a new frame. IP addresses stay the same end to end unless NAT rewrites them. MAC addresses change on every hop.
 6. The receiver unwraps in reverse and the kernel finds the socket by the 5-tuple (protocol, source IP and port, destination IP and port).
 
-Overhead matters for small messages. A 50-byte payload in TCP over IPv4 on Ethernet carries 58 bytes of headers and check, plus 20 bytes of preamble and gap on the wire: 50 of 128 bytes is useful, about 39%. This is why small updates get batched.
+Overhead matters for small messages. A 50-byte payload in TCP over IPv4 on Ethernet carries 58 bytes of headers and check, plus 20 bytes of preamble and gap on the wire: 50 of 128 bytes is useful, about 39%. For a [10-byte payload](https://newsletter.systemdesign.one/p/networking-fundamentals-software-engineers) the same 58 bytes leave under 15% useful, before preamble and gap. This is why small updates get batched.
+
+## From URL to page, in order
+
+The classic walk-through ([overview, 2022](https://systemdesign.one/what-happens-when-you-type-url-into-your-browser/)), with our estimate of what each step costs on a first visit.
+
+| Step | What happens | Cost | Skipped when |
+|---|---|---|---|
+| 1. Parse | Browser splits the URL, checks its HSTS list and switches `http` to `https` if listed | none | |
+| 2. Cache | A fresh stored response ends the story here | none | first visit |
+| 3. Name | Browser cache, OS cache and hosts file, then a resolver ([dns.md](dns.md)) | 1 RTT to the resolver, more on a miss | cached |
+| 4. Transport | TCP handshake, or QUIC | 1 RTT | a pooled connection exists |
+| 5. TLS | Certificate check, key agreement, ALPN picks the HTTP version | 1 RTT with 1.3, 2 with 1.2, 0 extra with QUIC | pooled |
+| 6. Request | Edge, balancer, application, database; then the response | 1 RTT + server time | |
+| 7. Transfer | Slow start limits the first round trips ([tcp.md](tcp.md)) | size-dependent | |
+| 8. Render | HTML names CSS, scripts, images and fonts, each going through steps 2-7 | often the largest share | see page load in `sd-core-principles` |
+
+A redirect repeats steps 3-6 if it changes host, and at least step 6 if it does not. Chains such as `http://example.com` to `https://example.com` to `https://www.example.com` can cost more than the page itself.
+
+**Source corrections** to that overview:
+- HTTPS is not negotiated by a request header on a plain HTTP connection. The client opens port 443 and speaks TLS **first**; normally no HTTP bytes flow before it finishes. Users arrive there by a redirect, HSTS, a DNS HTTPS record, or because the browser tries HTTPS first.
+- The client no longer invents a session key and encrypts it with the server's public key. That was RSA key transport, and TLS 1.3 removed it. Both sides derive the key by ephemeral Diffie-Hellman, and the certificate only proves who signed. So a stolen private key does not open traffic recorded earlier.
+- One address per server is not a rule. Many sites share an address (`Host`, SNI) and one site uses many.
 
 ## MTU, MSS and black holes
 

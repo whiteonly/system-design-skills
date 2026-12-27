@@ -2,7 +2,7 @@
 
 Tags: [V] opened and checked December 2026, [S] secondary, [R] recalled.
 
-Contents: Stack Overflow, Levels.fyi, Figma, Dropbox, Others
+Contents: Stack Overflow, Levels.fyi, Khan Academy, Figma, Dropbox (early design, leaving S3, sync engine), Others
 
 ## Stack Overflow: what it really ran on
 
@@ -64,7 +64,33 @@ read:  sheet → Lambda (scheduled) → JSON → S3 → CDN → browser does the
 
 **What ended it**: JSON files of several MB slowing first load, Lambda timeouts, Sheets write limits, no SQL for analysis, and easy scraping. **Migration**: write to both; split the JSON and replace each part with an API; then move everything. Sheets was still in use beside Postgres in 2024.
 
+**The stages**, from a [September 2023 newsletter](https://newsletter.systemdesign.one/p/levels-fyi-google-sheets) that a Levels.fyi engineer reviewed before publication [S]:
+
+| Stage | Setup | Reason to move on |
+|---|---|---|
+| 0 | Google Forms into Sheets: no interface, schema or admin tool to build | Needed a real site |
+| 1 | Plain HTML and jQuery; Lambda turns Sheets into JSON on S3 | Sheets API limits, Lambda timeouts, no SQL |
+| 2 | Node.js API on EC2 for spam checks, rate limits and duplicates; charts still computed in the browser | Salary data outgrew Sheets |
+| 3 | Postgres on RDS for salaries, Metabase for analysts, five services | - |
+
+A spreadsheet holds at most 10 million cells. They hit that and split data over many: sharding, with the usual bookkeeping. By then the site had 2.5 million unique visitors a month and 14 staff. Free cloud credits covered the first two years.
+
+> Source note: five services behind a service mesh for 14 people is a fact about them, not advice. The article shows no need for it.
+
 Use the pattern when data changes slowly, everyone sees the same data, it fits in a few MB, and staff need to edit it. Do not use it for personal data (the whole file is public), concurrent edits to one row, or anything needing transactions. The general idea, precomputed files on a CDN, scales almost without limit for reads.
+
+## Khan Academy: rent the scaling, write the lessons
+
+Source: [newsletter summary, March 2024](https://newsletter.systemdesign.one/p/khan-academy-architecture) [S]. A nonprofit that served 30 million students in April 2020, during distance learning.
+
+- **Someone else serves the video.** YouTube carries it. Where a school blocks YouTube, the files come from S3 through the Fastly CDN: a free host plus an owned fallback for the known gap.
+- Google App Engine and Cloud Datastore scale without a growing operations team. Every request passes the CDN; common queries, preferences and sessions sit in Memcache.
+- The Python monolith became about 20 services in Go, for faster deploys, smaller failures and tuning per service. A service reaches another's data only through GraphQL.
+- **How the rewrite stayed finite**: no added scope, no perfecting, each engineer on a product area, and decisions kept as short records (ADRs).
+
+> Source note: the article tells the traffic peak and the rewrite as one story. As I recall, the rewrite began around the end of 2019 and took years, so the 2020 surge was met mainly by the old monolith on a managed platform behind a CDN [R]. Credit those for the surge, not the services.
+
+**Does not transfer** when video access must be controlled or paid for, or when managed platform prices exceed the salaries saved [R].
 
 ## Figma: Postgres growth
 
@@ -92,9 +118,32 @@ Overall growth was nearly 100x from 2020.
 
 Lesson: sharding late under pressure removes options. Track months of runway for the largest table: `(limit - now) / monthly growth`. A 3 TB table growing 8% a month reaches 6 TB in about 9 months (1.08^9 = 2.0).
 
+> Source correction: a [2025 newsletter version](https://newsletter.systemdesign.one/p/postgres-scale) [S] lists federation and "vertical partitioning" as two steps and explains the second as moving *columns* into new tables. At Figma it was one step: groups of whole tables moved to their own database, as in the table above. The article also says the proxy supports transactions; that holds inside one shard only. It is useful on why replicas ran out: reads that cannot accept replication lag still go to the primary.
+
 > Source note: the guide's "3 million monthly users" and "200% since 2018" are early figures and do not match the period of the sharding work. Do not quote them as current.
 
 A later Figma post describes [replacing PgBouncer with their own pooler, PGKeeper](https://www.figma.com/blog/pgkeeper-building-the-bouncer-we-needed-for-postgres/), citing its single-threaded design [S].
+
+## Dropbox: the early design
+
+Source: [newsletter summary, April 2024](https://newsletter.systemdesign.one/p/dropbox-architecture) [S]. Scale: 100,000 users, 9 engineers, millions of file syncs a day.
+
+```text
+client: watch folder → cut file into 4 MB blocks → SHA-256 each → local metadata database
+   ├─ block service → S3               (bytes)
+   └─ meta service → Memcached → MySQL (names, versions, log of edits)
+block service --RPC--> meta service    (only the meta service touches the database)
+notification service --open connection--> clients: "something changed"
+```
+
+- **Reads and writes are about equal.** Read-heavy advice (cache, replicas) buys less than usual, so the saving is in not sending bytes: only changed blocks travel, and interrupted transfers resume.
+- **Bytes and metadata are separate services.** They differ in size, consistency needs and scaling, and the split makes it possible to replace S3 later without touching metadata.
+- A log of edits, kept on both sides, tells a returning client what it missed.
+- Notification servers form two levels, for scale. Clients back off exponentially when reconnecting, or a restart becomes a stampede.
+
+> Source notes: identical blocks from different users were stored once. If the *client* can see that an upload was skipped, it learns that someone already has the file, so check ownership on the server or deduplicate per account [R]. The article names Server-Sent Events for notifications; I recall long polling in that period [R]. Its "ACID" list describes product wishes, not database guarantees.
+
+Practice design: sd-storage, `file-sync-and-dedup.md`.
 
 ## Dropbox: leaving S3
 

@@ -38,6 +38,8 @@ HTTP semantics (methods, status codes, headers: RFC 9110) are the same in every 
 
 Each connection handles one exchange at a time, so browsers open about six per host. Pipelining was meant to help but responses must return in order and many proxies broke, so it is off everywhere. Old workarounds (domain sharding, sprites, giant bundles) hurt under HTTP/2, since they defeat a single prioritised connection.
 
+**Streaming with chunks.** `Transfer-Encoding: chunked` sends each piece with its size in hexadecimal and ends with a zero-length chunk, so a server can start before it knows the total. Over HTTP/1.1, server-sent events and token-by-token model output usually rely on it; HTTP/2 and 3 use DATA frames instead ([concept list, 2026](https://newsletter.systemdesign.one/p/http-concepts-explained)). If a stream arrives in one lump, look for a buffer before blaming the code: nginx `proxy_buffering` (switch it off for that location, or send `X-Accel-Buffering: no`), compression that waits for a full block, a CDN, or a framework that never flushes. Once the 200 has gone out you cannot change it, so report a late error inside the stream.
+
 Body length comes from `Content-Length` or `Transfer-Encoding: chunked`. When two servers in a chain disagree about which applies, an attacker can hide a second request inside a body: **request smuggling**. Defences: reject messages with both, normalise at the edge, use HTTP/2 to the origin, keep proxies patched.
 
 ### Why HTTP/2 is faster
@@ -45,8 +47,10 @@ Body length comes from `Content-Length` or `Transfer-Encoding: chunked`. When tw
 1. **Binary frames** tagged with a stream id let requests and responses interleave.
 2. **Multiplexing** replaces six connections with one: one handshake, one warm congestion window, no request queue.
 3. **HPACK** indexes repeated headers. Cookies and user agents of 1-2 KB shrink to a few bytes on later requests, which matters on slow uplinks.
-4. **Prioritisation.** The original dependency tree was poorly implemented and is deprecated in RFC 9113. The replacement is the `Priority` header (RFC 9218): `Priority: u=1, i`. Server support varies, so test it.
-5. **Server push** is dead: Chrome removed support in version 106 (2022) and other browsers followed. Use `103 Early Hints` with `Link: rel=preload`.
+4. **Prioritisation.** The original dependency tree was poorly implemented and is deprecated in RFC 9113. The replacement is the `Priority` header (RFC 9218): `Priority: u=1, i`. Urgency runs from 0 (first) to 7, default 3, and `i` marks a response that is useful in parts, such as a progressive image. In pages, set `fetchpriority` and let the browser translate. Server support varies, so test it.
+5. **Server push** is dead: Chrome removed support in version 106 (2022) and other browsers followed. Use `103 Early Hints` with `Link: rel=preload`. It pays only when the server needs noticeable time to build the page. Use is still narrow: about 2.9% of desktop pages, some 90% of them on Shopify ([2026 article](https://newsletter.systemdesign.one/p/http2-vs-http3-explained)).
+
+**Bundling after multiplexing.** The same article says many tiny files now beat one large one. **Source correction:** that holds for cache reuse, since one edit invalidates one file. Tiny files compress worse, each has a cost in browser and server, and imports discovered one after another cost a round trip each. Ship a moderate number of bundles split by how often they change, preload the first ones, and measure.
 
 ### Where HTTP/2 is slower
 
@@ -57,6 +61,8 @@ Body length comes from `Content-Length` or `Transfer-Encoding: chunked`. When tw
 **Balancing.** One long connection through a layer 4 balancer pins all requests to one server. Balance per request at layer 7, or do it in the client, or recycle connections with `GOAWAY` (gRPC `MAX_CONNECTION_AGE`).
 
 **Concurrency caps.** Servers advertise `SETTINGS_MAX_CONCURRENT_STREAMS`, often 100-250. Past that clients queue silently, which looks like server latency but is absent from server metrics. High-rate gRPC clients need several connections.
+
+**Stream numbers run out.** Client streams take odd identifiers that only increase, in 31 bits: about 1.07 billion requests per connection. At 5,000 requests/s that is 2.5 days, after which the client must open a new connection. Mature libraries handle it; check anything hand-written.
 
 ### Choosing and negotiating
 
@@ -98,8 +104,21 @@ Case-insensitive name and value pairs. HTTP/2 and 3 require lowercase on the wir
 | Proxy chain | `Forwarded`, `X-Forwarded-For`, `X-Forwarded-Proto`, `Via` | Client-supplied entries are forgeable. Count from the right past your trusted proxies |
 | Tracing | `traceparent`, `X-Request-ID` | Create at the edge, pass everywhere |
 | Load | `Retry-After`, `RateLimit-*` | Clients must honour with jitter |
+| Redirect | `Location` with 301, 302, 303, 307, 308 | 307 and 308 keep the method. 301 and 308 are cached by default, so a wrong one is hard to recall. Build it from the forwarded scheme and host, or users land on `http` |
+| Download | `Content-Disposition` | `attachment` stops user uploads from rendering as pages on your domain |
+| Freshness | `Date`, `Age` | `Age` counts time already spent in shared caches. Remaining life = `max-age` - `Age`; a high `Age` explains "stale" reports |
 | Browser security | `Strict-Transport-Security`, `Content-Security-Policy`, CORS set | See `sd-security-identity` |
 | Range | `Range`, `Accept-Ranges`, `Content-Range` | Resumable and parallel downloads |
+
+**Source corrections** to a [header guide (2025)](https://newsletter.systemdesign.one/p/http-headers), all of them common bugs:
+
+- `Access-Control-Allow-Origin` takes one full origin such as `https://shop.example`, or `*`. A bare hostname never matches. To allow several, compare with a list, echo the match and add `Vary: Origin`.
+- CORS controls which page may *read* the response. A simple request still reaches the server and takes effect, so CORS is no defence against forged writes.
+- HSTS cannot protect the very first visit, since the browser has not yet seen the header. That needs the preload list. Begin with a short `max-age`: `includeSubDomains` for a year locks users out of any subdomain without HTTPS, and is slow to undo.
+- `Vary: User-Agent` splits the cache into thousands of copies. Vary on a small normalised value, or serve one responsive page.
+- An HTTP/1.1 request without `Host` must get 400; serving a default site breaks the standard.
+- 401 means "not authenticated" and must carry `WWW-Authenticate`; 403 means "understood, but not allowed", so logging in again as the same user does not help.
+- A missing `Content-Length` is normal for streamed bodies. It is an error only when nothing else marks the end.
 
 **Hop-by-hop headers** (`Connection`, `Keep-Alive`, `Transfer-Encoding`, `Upgrade`, `TE`, `Proxy-*`) apply to one connection only. Proxies must strip them, and HTTP/2 forbids connection-specific ones. Forgetting to forward `Upgrade` explicitly is the classic reason WebSockets fail behind nginx.
 

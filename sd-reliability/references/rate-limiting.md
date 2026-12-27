@@ -10,6 +10,8 @@
 6. **Limiter down?** Open (availability) or closed (abuse, money).
 7. **How exact?** 5% error is fine for protection. Billing needs a ledger, not a limiter.
 
+**Throttling is not limiting.** Slowing requests down keeps each one open, so an abuser can fill your memory and connections with waiting work. Delay only callers you trust, and cap the number waiting.
+
 A rate limit does not bound concurrency. 10 rps of 30-second requests is 300 in flight. Expensive endpoints need a concurrency limit too.
 
 ## Algorithms
@@ -43,6 +45,8 @@ A bucket of capacity B refills at rate R. Take the cost or be refused. Refill la
 `tokens = min(B, tokens + (now - last) × R)`
 
 Over any period t the client gets at most `B + R·t`. B = 200, R = 100/s: up to 300 in the first second, then 100/s. Costs above 1 are natural.
+
+Choose B and R separately, because they answer different complaints. With B = 5 and R = 1 per hour, five quick calls are followed by an hour's wait for the sixth: fine for password attempts, hostile for an API ([strategies compared, 2025](https://newsletter.systemdesign.one/p/rate-limiting)). B sets how forgiving the start is, R how long the punishment lasts.
 
 Source correction: buckets are sometimes described as refreshed after a fixed period. Refilling all at once gives a fixed window with its boundary problem; the point of a token bucket is continuous refill.
 
@@ -127,6 +131,10 @@ Source correction: "set-then-get" is the right instinct, but what makes it safe 
 **Multi-region**: do not synchronise per request (50-150 ms). Give each region a share based on recent traffic and rebalance every few seconds, or accept region-level limits and say so.
 
 **Limiter failure**: 5-10 ms timeout, then fall to the local limit. Fully open removes protection when it is needed; closed makes Redis a hard dependency of every request.
+
+**Without a global store**, one cheap layout is: DNS steers a client to one data centre, a shared cache there holds its counter, and a proxy such as twemproxy spreads keys by consistent hashing so that a resize moves few counters. This is a [2023 article on Stripe's limiter](https://newsletter.systemdesign.one/p/rate-limiter) suggesting a design, not describing Stripe's: its author says so. Its weak points are that a client reaching two sites gets two quotas, and that a counter moved by a resize starts from zero.
+
+**Give the limiter its own off switch.** The same article lists, for Stripe: errors in the limiter let requests through, a "panic" switch disables it, and alerts watch it. A limiter is code in front of every request, so its bugs are outages.
 
 Cases: [Yahoo Cloud Bouncer](https://yahooeng.tumblr.com/post/111288877956/cloud-bouncer-distributed-rate-limiting-at-yahoo), [Allegro](https://allegro.tech/2017/04/hermes-max-rate.html), [Stripe](https://stripe.com/blog/rate-limiters) (token buckets in Redis). The first two were not opened here.
 

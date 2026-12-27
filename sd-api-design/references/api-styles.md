@@ -21,6 +21,8 @@ RPC makes a network call look like a function call: a stub marshals arguments, a
 
 So every remote method needs a deadline, a retry rule, an idempotency story and a compatibility rule, whatever the style.
 
+Introductions sell RPC as a network call that feels like a library call, with `paymentService.charge(userId, amount)` as the example ([How RPC works](https://newsletter.systemdesign.one/p/how-rpc-works)). That example shows the trap well. If the call times out, the customer may or may not have been charged, and nothing in the signature says so. A safer signature shows the network: `charge(ctx, idempotencyKey, userId, amount) → charged | declined | unknown`. *Source correction:* the article calls RPC a protocol. It is a calling style; gRPC and JSON-RPC are protocols that implement it.
+
 ## Style comparison
 
 | | REST/JSON | GraphQL | gRPC | SOAP | Webhook | WebSocket/SSE |
@@ -38,6 +40,7 @@ Source corrections:
 - One source rates gRPC versioning "hard" and REST codegen "bad". Protobuf's field numbers make additive evolution easier than in most JSON APIs, and OpenAPI generators are mature.
 - The same source calls gRPC newer than GraphQL. Both were open-sourced in 2015.
 - Protobuf and Avro are serialisation formats with schemas (Avro also defines an RPC protocol that few use). gRPC is the RPC framework that usually carries protobuf; Thrift is both.
+- Introductions often say GraphQL is hard to cache because every query is a POST to one URL ([example](https://newsletter.systemdesign.one/p/api-concepts-every-software-engineer-should-know)). That is the default, not a limit: persisted queries sent by GET are cacheable ([graphql.md](graphql.md)). The same article's advice to set a depth limit and a cost budget from the first day is sound.
 
 ## Which style to pick
 

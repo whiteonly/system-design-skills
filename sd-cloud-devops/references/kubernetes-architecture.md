@@ -21,6 +21,10 @@ A **pod** is one or more containers sharing a network namespace (one IP, `localh
 
 > **Source correction.** kube-proxy is commonly described as forwarding requests to containers. In its iptables, nftables and IPVS modes it only writes rules; the kernel forwards packets. That is why existing traffic survives a kube-proxy crash. Per its docs, IPVS mode is deprecated since 1.35, and nftables is the intended successor to iptables (still the default when checked).
 
+> **Source corrections** to an otherwise sound [introduction (July 2026)](https://newsletter.systemdesign.one/p/kubernetes-architecture), free part only. (1) It calls etcd the only StatefulSet in the control plane. It is the only *stateful* component; it usually runs as a static pod or a system service, because a StatefulSet would need the API server that etcd supports. (2) Kubernetes does not *move* pods off a failed node. It creates new ones elsewhere, with a new name, IP and empty local disk. (3) It names the Replication Controller; that is the predecessor of the ReplicaSet and not used by Deployments. (4) Storage volumes are the job of CSI drivers today, no longer of the cloud controller manager. (5) etcd does not hold everything ever received: old revisions are compacted and events expire (one hour by default), so ship events elsewhere if you need them after an incident.
+
+Two practical results of "etcd is the cluster": take snapshots (`etcdctl snapshot save`) *and* practise a restore, including the encryption key for Secrets; and keep manifests in Git, so that a lost cluster can also be rebuilt without the snapshot. Volumes are in neither, so back them up separately. On managed services the provider runs etcd, and Git plus volume backups are your part.
+
 ### What happens on `kubectl apply` of a Deployment
 1. API server authenticates, authorises, runs mutating then validating admission, writes to etcd.
 2. Deployment controller sees it by watch, creates a ReplicaSet; the ReplicaSet controller creates pods with no node.

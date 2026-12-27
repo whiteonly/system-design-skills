@@ -152,6 +152,8 @@ These are roles, and one product often plays all three.
 - **Load balancer**: picks among equivalent backends. At L7 it is a reverse proxy; at L4 as a packet forwarder it is not a proxy at all.
 - **API gateway**: a reverse proxy with API policy: authentication, quotas, keys, request transformation, developer-facing versioning.
 
+A [short comparison](https://newsletter.systemdesign.one/p/api-gateway-load-balancer-reverse-proxy) splits them by headline job: spreading load, handling complex service calls, and security plus caching. That is a fair first memory aid, but not a reason to run three boxes. List the jobs you need, and start with one product that does them all. Split a role out only when it needs its own scaling, owner or release rhythm. Each extra box in series adds a hop and multiplies availability: three at 99.95% give 99.85%.
+
 **Route first, then distribute.** An L7 balancer first picks a pool by host, path, header or API version, and then a server in it. Use that to give work of different cost (images, business logic, exports) its own pool. Mixed pools have volatile load and cannot be sized well ([F5, 2018](https://www.f5.com/company/blog/top-five-scalability-patterns)). Route on headers rather than bodies, which would have to be buffered.
 
 Two standard layouts:

@@ -6,6 +6,7 @@ Contents: definitions · Little's law · utilisation · pooling · variability �
 
 - **Service time**: time actually being worked on. **Wait time**: time queued. **Response time** = both, plus network. Users feel response time; servers often log only service time.
 - **Throughput**: completions per second. **Offered load**: arrivals per second. They differ exactly when you are in trouble.
+- **Bandwidth** is what a link could carry; throughput is what you [actually move](https://newsletter.systemdesign.one/p/11-system-design-concepts-explained). They differ by protocol overhead, window limits, loss and idle time, so a 10 Gbps link proves nothing about one slow transfer.
 - **Goodput**: completions that were correct and in time. Optimise this one.
 
 They are linked but not opposites. Batching raises throughput and adds waiting. Parallelising one request lowers its latency and spends more total CPU. Removing work improves both, so look for that first.

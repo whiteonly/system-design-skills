@@ -33,6 +33,8 @@ Source correction: one source puts a "reasonable amount of time" into CAP availa
 
 Source correction: published "nines" tables often mix 30-day and 30.44-day months in different rows (43.2 against 43.8 minutes for three nines). Say which window you mean; an SLO over a rolling 28 or 30 days avoids the problem.
 
+**Which mean time?** MTTF is time from start to failure. MTBF is used in two ways: working time between failures, where `A = MTBF / (MTBF + MTTR)`, or time from one failure to the next, where `A = (MTBF - MTTR) / MTBF`. For 1,000 h of work and 1 h of repair both give 99.9%, but only with the matching definition. A [2026 overview](https://newsletter.systemdesign.one/p/what-is-high-availability) (public part) lists detection time (MTTD) and repair time as separate metrics, which exposes a common slip: if your MTTR clock starts when the alert fires, add MTTD, since users were down for both.
+
 **What the target implies about people.** Paging, waking, logging in and diagnosing rarely takes under 15-30 minutes. At 99.99%, one such incident uses 3.5 to 7 months of budget. Four nines therefore means automated recovery, not better on-call.
 
 **Two levers.** One failure every 90 days (2,160 h):
@@ -95,6 +97,8 @@ Source correction: the claim that a second EC2 node takes availability from 90% 
 Set the SLO stricter than the SLA (99.95 against 99.9) so the alarm rings before money is owed.
 
 Source correction: an SLO is not a promise to users nor merely a clause within an SLA. It is an internal target; most services have SLOs and no SLA at all. Missing an SLO does not by itself breach the SLA.
+
+Source correction: the 2026 overview above illustrates the three with a kitchen that promises delivery in 20 minutes, aims for 15 and tracks the *average*. An average cannot show whether a promise about each order was kept: half at 5 minutes and half at 30 averages 17.5 and breaks the promise half the time. Make the SLI the share of orders under 20 minutes.
 
 ### Choosing SLIs
 

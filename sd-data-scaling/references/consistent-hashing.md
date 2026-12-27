@@ -16,6 +16,8 @@ Adding a node takes over only the arc before its point; removing one hands its a
 
 With one point per node, arcs are very uneven. For 100 nodes in the simulation below, the largest owned 5.8 times the average. A failed node also dumps its whole load on **one** neighbour, which may then fail too, and so on.
 
+**Two measures from the original 1997 paper** explain what else is being optimised, as this [long introduction](https://systemdesign.one/consistent-hashing-explained/) (2022) recalls: *spread*, how many servers end up holding the same key, and *load*, how many distinct keys one server gets. Spread grows when clients disagree about the member list: with three versions in circulation, a key can sit on three caches, each a chance of a stale copy. On a ring, small disagreements move few keys; with modulo they move nearly all.
+
 ## Virtual nodes
 
 Give each node V points. Arcs average out, a departing node's load is spread over many others, and a bigger machine can get more points (weights). The *node* is hashed many times (`node#0`, `node#1`, ...); a key is hashed once.
@@ -83,6 +85,10 @@ def jump(key: int, buckets: int) -> int:              # Lamping and Veach
 ```
 Pass a well-mixed integer to `jump`. Hash a stable node *name*, not an IP that changes on redeploy.
 
+**Changing members while serving.** The introduction linked above keeps the ring in a balanced tree behind a readers-writer lock. Membership changes are rare and lookups constant, so a better default is what this class allows: build a new sorted array off to the side and swap one reference. Readers never lock and never see half a change.
+
+**Multi-probe**, in the table below, reverses virtual nodes: one point per node, and the *key* is hashed k times; whichever probe lands closest to a node point wins. Memory drops from N·V to N points, and each lookup costs k searches.
+
 ## Choosing an algorithm
 
 | Algorithm | Lookup | State | Balance | Limits | Fits |
@@ -107,6 +113,7 @@ Plain consistent hashing ignores actual load. The bounded variant caps every nod
 - **Stores**: Cassandra, ScyllaDB, Riak. DynamoDB partitions by hash of the partition key, but as a managed service with split partitions and a metadata router; do not assume it is the ring of the 2007 Dynamo paper.
 - **Caches**: memcached clients (ketama). Redis Cluster is *not* a ring: it uses CRC16 mod 16,384 slots.
 - **Load balancing**: Maglev-style L4 balancers keep a connection on the same backend when balancer instances change. L7 proxies use it for session or cache affinity.
+- **Stateful routing**: Discord finds the machines that host a given chat server this way (same 2022 introduction). It suits "which process holds this session", where a wrong answer costs a reload, not data.
 - **CDN**: mapping objects to edge servers. Netflix describes [uniform consistent hashing for Open Connect](https://medium.com/netflix-techblog/distributing-content-to-open-connect-3e3e391d4dc9).
 
 Name clash: Booking's [article on the hashing trick](https://booking.ai/dont-be-tricked-by-the-hashing-trick-192a6aae3087) is about feature hashing in machine learning, where collisions merge features. It is not about data placement.
@@ -128,3 +135,4 @@ Name clash: Booking's [article on the hashing trick](https://booking.ai/dont-be-
 Keys, bytes and requests per node as max ÷ mean; hash of the membership list on every client (must match); keys moved per change against the expected 1/N; streaming progress; cache hit rate for 30 minutes after each change.
 
 **Source corrections.** Consistent hashing is sometimes said to spread data *more evenly* than ordinary hashing. It is less even; its benefit is limited movement, and vnodes only bring the balance back near modulo. The K/N moved keys figure is also the average for one node changing, not a guarantee. The 2011 article above credits consistent hashing with avoiding time-of-day hotspots and with near-linear growth; the first comes from hashing the key at all (modulo does it too), and the second holds only while no key is hot.
+The 2022 introduction dismisses key-range partitioning as unable to scale; that is true of fixed boundaries only, and stores that split and move ranges automatically (Bigtable, Spanner, CockroachDB) scale well. It also names DynamoDB as a user of the ring, which confuses it with the 2007 Dynamo.

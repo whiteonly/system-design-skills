@@ -1,6 +1,6 @@
-# Sources (101 links)
+# Sources (110 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-101
 
@@ -141,3 +141,23 @@ Every link the seven source repos list for this topic, grouped as they group the
 - [Code Review at LinkedIn](https://engineering.linkedin.com/blog/2018/06/scaling-collective-code-ownership-with-code-reviews)
 - [Code Review at Disney](https://medium.com/disney-streaming/the-secret-to-better-code-reviews-c14c7884b9ac)
 - [Code Review at Netlify](https://www.netlify.com/blog/2020/03/05/feedback-ladders-how-we-encode-code-reviews-at-netlify/)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [How Discord Boosts Performance With Code-Splitting](https://newsletter.systemdesign.one/p/what-is-code-splitting-in-react)
+- [6 Proven Guidelines on Open Sourcing From Tumblr](https://newsletter.systemdesign.one/p/open-source-guidelines)
+
+### System design fundamentals
+
+- [How Timsort Algorithm Works](https://newsletter.systemdesign.one/p/timsort-algorithm)
+- [How to Scale Code Reviews](https://newsletter.systemdesign.one/p/how-to-do-code-review)
+- [Code Review Best Practices](https://newsletter.systemdesign.one/p/code-review-best-practices)
+- [Concurrency Is Not Parallelism](https://newsletter.systemdesign.one/p/concurrency-is-not-parallelism) (public part only)
+- [21 Frontend System Design Concepts for Software Engineers](https://newsletter.systemdesign.one/p/frontend-system-design)
+- [21 Git Commands](https://newsletter.systemdesign.one/p/commands-in-git)
+- [Stacked Diffs, Simply Explained](https://newsletter.systemdesign.one/p/stacked-diffs)

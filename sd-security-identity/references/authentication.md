@@ -114,6 +114,10 @@ Assume the table leaks. The goal is to make each guess expensive.
 | Fast hash + salt | Tables useless, but each password still falls quickly |
 | Slow, memory-hard hash + salt | Weak passwords fall slowly, good ones hold |
 
+> Source correction: the [2026 glossary](https://newsletter.systemdesign.one/p/cybersecurity-fundamentals) rejects MD5 and SHA-1 for passwords because their output shows patterns that attackers crack. The actual problem is speed, so SHA-256 is just as wrong here. It also calls stored hashes safe after a leak if the function is strong. Weak and reused passwords still fall, only later: after a leak force a reset and end sessions.
+
+Interviewers like this topic, and [one newsletter issue (2024)](https://newsletter.systemdesign.one/p/how-to-store-passwords-in-database) opens with a candidate who failed on exactly this question (its answer is not in the free part). A complete short answer: a unique salt and a slow, memory-hard function; parameters stored with the hash; rehash at login; rate limiting before hashing; breached-password check; optional pepper in a KMS.
+
 > Source correction: a source describes storing `hash(password + salt)`. With a general-purpose hash that is not enough. Use a password hashing function, which takes the salt and a cost.
 
 Baselines from the OWASP Password Storage Cheat Sheet (checked December 2026):

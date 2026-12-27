@@ -1,6 +1,6 @@
-# Sources (204 links)
+# Sources (207 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -334,3 +334,14 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Azure Cosmos DB](https://azure.microsoft.com/en-in/services/cosmos-db)
 - [Couchbase](https://www.couchbase.com)
 - [amazing video](https://www.youtube.com/watch?v=GFQaEYEc8_8)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design fundamentals
+
+- [Bloom Filter](https://systemdesign.one/bloom-filters-explained/)
+- [16 Database Types](https://newsletter.systemdesign.one/p/types-of-databases-and-when-to-use-them) (public part only)
+- [Quotient Filter](https://systemdesign.one/quotient-filter-explained/)

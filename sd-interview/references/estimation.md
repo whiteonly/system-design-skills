@@ -171,6 +171,7 @@ Senior rounds may ask. Use ratios, since prices change (check current docs): int
 - Forgetting replicas, indexes, and the 30% free space that compaction and failover need.
 - Computing numbers and never using them.
 - Treating daily users as concurrent users. Concurrency = users x session time / day.
+- Treating open sessions as busy connections. In a chat assistant, 69k prompts/s that each stream for 20 s are 1.4M open streams, although 20M people may have a conversation on screen. Size each resource with *its own* holding time (`llm-product-designs.md`).
 - Presenting hundreds of requests per second as a lot. Already in 2013, [Hodges](https://www.somethingsimilar.com/2013/01/14/notes-on-distributed-systems-for-young-bloods/) called thousands per second from one machine a low bound for an ordinary CRUD service.
 - Never checking. Estimate something that you run, write a micro-benchmark, and explain the gap.
 

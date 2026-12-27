@@ -89,12 +89,32 @@ Scopes limit what the *app* may do; roles or relationships limit what the *user*
 
 Layers: per IP before auth, per credential, per tenant, per expensive operation, and a global concurrency cap. Rate limiting provides fairness; it does not stop a distributed DoS, which needs CDN or network scrubbing. Tell callers where they stand: 429 with `Retry-After`. The `RateLimit` and `RateLimit-Policy` headers are still an IETF draft whose syntax has changed between revisions, so check it before copying.
 
+- **The older convention** is `X-RateLimit-Limit`, `-Remaining` and `-Reset` ([overview](https://newsletter.systemdesign.one/p/best-practices-for-api-design)). It was never standardised, and `Reset` is the trap: some APIs send a Unix timestamp, others the seconds left. State the unit in your docs, and let clients prefer `Retry-After`.
+- **Count per key, not per address**, once the caller is known: offices and mobile carriers put many people behind one IP. Keep the IP limit only for traffic before authentication.
+- **Rejecting and slowing down are different promises.** A rate limiter answers 429 at once. A throttle accepts the call and delays it, which keeps simple clients working but holds a connection for every waiting call. So bound the queue and the wait, and alert on *queueing delay*: a throttled service produces no errors and just looks sluggish ([concepts, part 2](https://newsletter.systemdesign.one/p/api-concepts-for-software-engineers)). Document which of the two callers will meet. *Source correction:* that article counts "answer with `Retry-After`" as throttling. The work was refused, so for the caller it is a rejection.
+
 ## Transport and browser concerns
 
-- HTTPS only. Do not redirect plain-HTTP API calls, since the secret has already leaked; refuse them (and revoke keys seen in clear). TLS 1.2 minimum, 1.3 preferred.
+- HTTPS only. Do not redirect plain-HTTP API calls, since the secret has already leaked; refuse them (and revoke keys seen in clear). TLS 1.2 minimum, 1.3 preferred. `Strict-Transport-Security` is worth sending for browsers, but SDKs, scripts and servers mostly ignore it, so it does not replace refusing plain HTTP.
 - **CORS** relaxes the browser's same-origin rule; it is not access control and does nothing for non-browser callers. Echo only allow-listed origins; never combine reflected origins with credentials.
 - CSRF matters whenever auth is a cookie: SameSite plus a token or a required custom header.
 - Network allow-lists are a useful second factor for partners, weak alone.
+
+## Dependencies and audits
+
+A correct contract still falls to a vulnerable library or a forgotten setting. A [best-practice list](https://newsletter.systemdesign.one/p/api-security-best-practices) (2025) ranks regular audits and dependency care beside authentication and limits. Both need an owner and a rhythm; this one is a starting point:
+
+| Check | When | Rule that makes it work |
+|---|---|---|
+| Known-vulnerable packages (Dependabot, Snyk, `npm audit`) | every build and daily | a deadline per severity; triage by whether the code is reachable |
+| Unused dependencies | quarterly | remove them: no code, no patching |
+| TLS, headers, open ports | every deploy | scan the public host name, not the internal one |
+| Fuzz and overload runs | nightly / per release | [api-testing.md](api-testing.md) |
+| Manual penetration test | yearly and before big launches | retest the fixes |
+
+Send auth decisions and admin actions to the security log platform (SIEM) as structured events, or nobody can search them during an incident. *Source correction:* the list presents validating and sanitising requests as what prevents SQL injection. They only narrow the input. Parameterised queries prevent it, because `O'Brien` is a valid name.
+
+More on pipelines and audits: sd-security-identity.
 
 ## Monitoring and response
 

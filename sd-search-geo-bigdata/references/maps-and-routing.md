@@ -44,7 +44,7 @@ Uses: live traffic, detecting closed or new roads, correcting map geometry, ETA 
 
 - The client samples each second and uploads a batch every 10 to 30 s. That cuts requests by over 10× with an acceptable traffic delay.
 - 10 M active navigators uploading every 15 s = 667,000 requests/s. Accept at the edge, write to a partitioned log, ack at once.
-- **Map matching** snaps noisy points to roads. A hidden Markov model does this: emission probability from distance to the road, transition from how well the route distance matches the straight-line distance, solved by Viterbi.
+- **Map matching** snaps noisy points to roads. A hidden Markov model does this: emission probability from distance to the road, transition from how well the route distance matches the straight-line distance, solved by Viterbi. A Kalman filter is a different tool that often runs beside it: it smooths position and speed over time, for instance through a tunnel, and does not choose a road.
 - Aggregate speed per road segment per minute with robust statistics; need a minimum number of distinct devices, both for quality and privacy. Fall back to the historical profile for that weekday and time.
 - **Privacy**: rotate trip identifiers, trim starts and ends of trips, keep raw traces briefly.
 
@@ -88,6 +88,12 @@ Recommendation: contraction hierarchies for static weights, customisable plannin
 - Use *predicted* speed at arrival time, not current speed, for segments more than about 20 to 30 minutes ahead.
 - Baseline: physical model on segment speeds. Then an ML residual corrects bias by region, hour, weather and event (sd-ml-systems).
 - Evaluate with MAE and the share of trips within ±20%, plus bias. Users forgive early arrival more than late, so asymmetric loss is common.
+
+**Case: Uber** ([December 2023 overview](https://newsletter.systemdesign.one/p/uber-eta)). One trip needs about 1,000 ETA requests, because ETA serves four purposes: the quote before booking, choosing a car, the pickup countdown, and updates on the way. With over 18 million trips a day that is about 208,000/s on average, consistent with the stated 500,000/s if peak is 2.4 times the mean. Two consequences for a design:
+- **Size ETA from candidates and refreshes, not from trips.** Dispatch compares many cars per request, so a cheaper estimate for the first cut saves more than a faster router.
+- **Precompute inside partitions, search only their borders.** The San Francisco Bay Area has around 500,000 junctions; the overview puts the reduced search at about 700. That is customisable route planning from the table above. Edge weights blend historical with live speeds, so only the partitions whose weights changed need recomputing.
+
+> Source corrections: the 700 is roughly the square root of 500,000 and shows the order of magnitude, not a measured count. The overview also names the Kalman filter as the map-matching method; the matching is done by the Viterbi step.
 
 ## Navigation session
 

@@ -171,6 +171,8 @@ Rule: credits commute and need no check, so make them cheap and asynchronous. De
 
 ## Scaling a ledger
 
+For scale: Stripe's internal ledger is reported to record about 5 billion events a day ([blueprint](https://newsletter.systemdesign.one/p/design-a-payment-system), 2026), an average of 57,900/s. A platform with 100,000 payments a day and 10 entries each writes 1 M rows a day, or 11.6/s: stay at step 1.
+
 1. One primary with synchronous standby. Thousands of postings/s with short transactions.
 2. Partition tables by time; read replicas for statements (never for available-balance checks).
 3. Shard by account owner. Put the owner's ID on every row and event from day one; adding it later is the costly part. If batch jobs and queues are at their limit as well, clone the whole environment per customer group (Nubank in `architecture.md`). A transfer across shards then needs two local transactions joined by a clearing account: shard A debits payer and credits `in_transit`; shard B debits `in_transit` and credits payee. Each is balanced, and the sum of in-transit across shards returns to 0. This beats two-phase commit for availability; the trade is a visible intermediate state.

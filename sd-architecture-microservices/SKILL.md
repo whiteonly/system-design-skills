@@ -1,6 +1,6 @@
 ---
 name: sd-architecture-microservices
-description: "Choose and structure software architecture: monolith, modular monolith, microservices or serverless, service boundaries and DDD, strangler migrations, splitting a shared database, sagas, service discovery and mesh, hexagonal or MVC code structure, design patterns, contract tests, ADRs. Use for 'should we split this app', 'our services always deploy together', 'where does this logic belong', 'too many services'. For API or gateway design use sd-api-design, for brokers sd-messaging-events, for running Kubernetes sd-cloud-devops."
+description: "Choose and structure software architecture: monolith, modular monolith, microservices or serverless, service boundaries and DDD, strangler migrations, splitting a shared database, sagas, cells, micro frontends, service discovery and mesh, hexagonal or MVC code, design patterns, contract tests, ADRs. Use for 'should we split this app', 'our services always deploy together', 'where does this logic belong', 'too many services'. For API or gateway design use sd-api-design, for brokers sd-messaging-events, for running Kubernetes sd-cloud-devops."
 ---
 
 # Architecture and microservices
@@ -36,6 +36,8 @@ Give a recommendation, its main cost, and what would change it. Do not hand back
 | Microsecond or per-frame latency | One process, state in memory | Never for the hot loop; split what surrounds it |
 | Many small services, few people | Merge by domain | - |
 | Card or health data in a big app | Isolate it in a small service | - |
+| One bad release or tenant takes everybody down | Progressive delivery first, then cells | Customers constantly share data |
+| Many teams queue for one frontend release | Modular frontend; micro frontends by route if that fails | Slow CI is the real cause |
 
 Reasons that do **not** justify a split: messy code, "scale" without a number, résumé value, a wish for a new language, imitation of Netflix.
 
@@ -73,19 +75,21 @@ Read only what the question needs.
 
 | File | Read for |
 |---|---|
-| [references/choosing-architecture.md](references/choosing-architecture.md) | Monolith vs modular monolith vs microservices vs SOA, cost arithmetic, scoring procedure, catalogue of styles, components of a production setup, best practices |
+| [references/choosing-architecture.md](references/choosing-architecture.md) | Monolith vs modular monolith vs microservices vs SOA, cost arithmetic, what a network call changes, scoring procedure, catalogue of styles, components of a production setup, best practices |
 | [references/boundaries-and-ddd.md](references/boundaries-and-ddd.md) | Bounded contexts, context maps, aggregates and their sizing, event storming, testing a boundary, enforcing modules |
 | [references/coupling-and-distributed-monolith.md](references/coupling-and-distributed-monolith.md) | Services that deploy or fail together, cohesion and coupling, diagnosing and undoing it, merging services |
 | [references/migration.md](references/migration.md) | Strangler fig, branch by abstraction, cheap two-way moves, splitting a database, backfill, cutover and rollback runbook |
-| [references/collaboration.md](references/collaboration.md) | Orchestration vs choreography, workflow engines, saga shape, a payment orchestrator case, ACID across services, data-flow and distributed patterns |
-| [references/discovery-and-mesh.md](references/discovery-and-mesh.md) | Registries, health checks, Kubernetes DNS traps, graceful shutdown, sidecar vs node agent, ambassador, mesh sizing and config, Snap's mesh |
+| [references/collaboration.md](references/collaboration.md) | Orchestration vs choreography, workflow engines, saga shape, a payment orchestrator case, ACID across services, 22 microservice patterns by pain, data-flow patterns |
+| [references/cells.md](references/cells.md) | Cell-based architecture: copies of the whole stack per customer group, routing, cell size, releases in waves, moving tenants |
+| [references/micro-frontends.md](references/micro-frontends.md) | Splitting a web frontend between teams: when, where to cut, composition methods, shell, shared code, contracts |
+| [references/discovery-and-mesh.md](references/discovery-and-mesh.md) | Ways to find services, registry API design, health checks, Kubernetes DNS traps, graceful shutdown, sidecar uses and costs, node agent, ambassador, mesh sizing and config, Snap's mesh |
 | [references/code-architecture.md](references/code-architecture.md) | N-tier, layered, hexagonal, clean, error and fan-out handling in a service, MVC, MVP, MVVM, VIPER |
 | [references/design-patterns.md](references/design-patterns.md) | GoF patterns by symptom, modern forms, misuse, principles |
 | [references/twelve-factor.md](references/twelve-factor.md) | Config, statelessness, shutdown, containers, resource sizing, safe schema releases, containerising an existing app |
 | [references/testing-and-contracts.md](references/testing-and-contracts.md) | Test strategy, Pact and schema checks, environments, canary analysis |
 | [references/serverless.md](references/serverless.md) | Function limits, cold start, cost break-even, design rules |
-| [references/teams-and-decisions.md](references/teams-and-decisions.md) | Conway, team types, services per team, ADR template, architect skills |
-| [references/sources.md](references/sources.md) | 83 links to original articles; search by company or technology |
+| [references/teams-and-decisions.md](references/teams-and-decisions.md) | Conway, team types, services per team, platform and code generation, ADR template, architect skills |
+| [references/sources.md](references/sources.md) | Links to the original articles; search by company or technology |
 
 Typical combinations: *"split our monolith"* → choosing, boundaries, migration. *"Microservices are slowing us down"* → coupling, teams. *"Order flow across services gets stuck"* → collaboration. *"Structure this new service"* → code-architecture, twelve-factor.
 

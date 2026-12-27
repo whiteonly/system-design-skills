@@ -1,6 +1,6 @@
-# Sources (459 links)
+# Sources (487 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -564,3 +564,45 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [checkcheckzz/system-design-interview](https://github.com/checkcheckzz/system-design-interview)
 - [shashank88/system_design](https://github.com/shashank88/system_design)
 - [System design cheat sheet](https://gist.github.com/vasanthk/485d1c25737e8e72759f)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [Real-Time Gaming Leaderboard](https://systemdesign.one/leaderboard-system-design/)
+- [Real-Time Live Comments](https://systemdesign.one/live-comment-system-design/)
+- [Distributed Counter](https://systemdesign.one/distributed-counter-system-design/)
+- [Real Time Presence Platform](https://systemdesign.one/real-time-presence-platform-system-design/)
+- [Bitly URL Shortener Architecture](https://systemdesign.one/url-shortening-system-design/)
+- [Pastebin](https://systemdesign.one/system-design-pastebin/)
+
+### System design fundamentals
+
+- [System Design Interview Cheat Sheet](https://systemdesign.one/system-design-interview-cheatsheet/)
+- [Software Engineer Interview Learning Resources](https://systemdesign.one/software-engineer-interview-learning-resources/)
+- [7 Simple Ways to Fail System Design Interview](https://newsletter.systemdesign.one/p/design-system-newsletter)
+- [Mobile System Design Concepts - Part 1](https://newsletter.systemdesign.one/p/mobile-system-design)
+- [Mobile System Design Concepts - Part 2](https://newsletter.systemdesign.one/p/mobile-system-design-concepts) (public part only)
+- [Mobile System Design Concepts - Part 3](https://newsletter.systemdesign.one/p/system-design-mobile) (public part only)
+
+### System design interview
+
+- [System Design Interview Framework](https://newsletter.systemdesign.one/p/how-to-prepare-for-system-design-interview) (public part only)
+- [Behavioral Interview Playbook](https://newsletter.systemdesign.one/p/common-behavioral-interview-questions) (public part only)
+- [Mobile System Design Interview Framework](https://newsletter.systemdesign.one/p/mobile-system-design-interview) (public part only)
+- [System Design Interview: Design Airbnb](https://newsletter.systemdesign.one/p/airbnb-system-design) (public part only)
+- [System Design Interview: Design ChatGPT](https://newsletter.systemdesign.one/p/chatgpt-system-design) (public part only)
+- [Design a Distributed Key-Value Store](https://newsletter.systemdesign.one/p/key-value-store-system-design) (public part only)
+- [Live Streaming System Design](https://newsletter.systemdesign.one/p/live-streaming-system-design) (public part only)
+- [Microservices Interview Questions](https://newsletter.systemdesign.one/p/microservices-interview-questions)
+- [Software Engineer Resume](https://newsletter.systemdesign.one/p/software-engineer-resume)
+- [System Design Interview: Design Spotify](https://newsletter.systemdesign.one/p/spotify-system-design) (public part only)
+- [System Design Interview: Design Web Crawler and Search Engine](https://newsletter.systemdesign.one/p/web-crawler-system-design) (public part only)
+- [System Design Interview: Design Amazon S3](https://newsletter.systemdesign.one/p/aws-s3-system-design) (public part only)
+- [Design Twitter/X Timeline - A Frontend Deep Dive](https://newsletter.systemdesign.one/p/system-design-interview-twitter) (public part only)
+- [Design WhatsApp](https://newsletter.systemdesign.one/p/whatsapp-system-design) (public part only)
+- [Part 2](https://newsletter.systemdesign.one/p/design-a-chat-system) (public part only)
+- [Design YouTube](https://newsletter.systemdesign.one/p/youtube-system-design) (public part only)

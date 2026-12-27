@@ -28,6 +28,8 @@ HTTP servers cannot call a browser, so the client must open the path that update
 
 "Real-time" alone does not mean WebSocket. SSE plus ordinary POSTs covers most products, and keeps auth, rate limiting, tracing and status codes for the writes.
 
+*Source correction:* [this introduction](https://newsletter.systemdesign.one/p/how-do-websockets-work) rejects SSE for shared document editing because the client needs a separate request to send data. Over HTTP/2 that request is one more stream on the open connection, so it is no reason by itself. What decides is the rate of client messages: keystrokes or cursor moves many times a second favour WebSocket, a comment every minute does not. The article also says Google Docs uses WebSockets; this was not verified here.
+
 Cost check: 100,000 clients polling every 5 s make 20,000 requests/s. Long polling with a 30 s hold makes about 3,333/s when idle, plus one per delivered event.
 
 ## Long polling mechanics

@@ -101,6 +101,13 @@ If two access paths matter equally, no key serves both. Store the data twice, ea
 
 **One key or several?** Prefer one key for the whole product when a natural owner exists. Notion sharded every table reachable from `block` by foreign keys, all by workspace, so that deleting a block and updating its comments stays one transaction. Figma found no single column that fitted, and adding one meant backfilling every table. It chose a handful (user, file, organization) and grouped tables with the same key into co-located sets, inside which joins and full transactions work as long as they stay on one key value. Pick the second way only if few transactions cross the sets.
 
+**Shard whole databases, or only the big tables?** Quora ([2023 retelling](https://newsletter.systemdesign.one/p/mysql-sharding) of a 2020 post; tens of terabytes, about 100,000 queries/s) first moved whole tables to other leaders, then split fewer than ten large tables, because schema changes and moves on them had become hard. It split per table rather than creating identical databases, for one reason: secondary indexes were used everywhere, and an index that lives inside a shard turns each lookup by another column into a query to all shards. Splitting only the big tables confines that cost to queries on those tables. Other choices that follow from the workload:
+- **Range, not hash**, since range queries were the most common.
+- **Its own layer instead of Vitess**: few tables, no database-level joins, and table-to-server metadata in ZooKeeper already existed. With many tables or teams the balance tips the other way.
+- **As few shards per table as size allows.** This does not contradict the advice below on many logical shards: it applies where queries lack the key, because each one visits *every* logical shard of the table.
+
+The price of per-table splitting is that related rows are no longer on the same server, so joins and transactions between them move into the application. If a natural owner key exists, co-location by that key is better.
+
 **Ordered IDs as shard keys.** Figma's keys were auto-increment or time-prefixed IDs, which by range would pile onto one shard. Rather than rewrite IDs, it routes on `hash(key)` and gives up efficient range scans over the key.
 
 ## How many shards
@@ -145,6 +152,14 @@ First tell them apart, because the fixes differ:
 **Large fan-out writes** (celebrity posts): change the model to fan-out on read for the top accounts.
 
 **Noisy tenant**: per-tenant quotas at the router, queue isolation, then move. Moving copies data off a machine that is already struggling, so throttle and copy from a follower.
+
+**Case: adaptive limits in the pooler.** Cloudflare ([retold in January 2024](https://newsletter.systemdesign.one/p/postgresql-scalability)) keeps service metadata of many tenants on 15 Postgres clusters, over a hundred servers with replicas. One global throttle value does not fit tenants with different workloads, and throttling by hand is too slow. Two mechanisms sit in PgBouncer, before a query reaches the database, because afterwards it is hard to contain:
+- **A pool limit per tenant that finds its own size**, after the TCP Vegas idea: sample the tenant's transaction round-trip time, grow its pool while latency stays flat, stop when it rises.
+- **A queue ordered by past cost**, at peak only: tenants with expensive queries wait longer and most others get faster. Off-peak it is disabled, so nobody waits for no reason.
+
+It also absorbs the connection burst of a redeployed application. The limits: latency is a proxy signal, so a lock wait or slow disk shrinks the pool of a tenant that did nothing wrong. Set a floor per tenant and always alert on a pool held at the floor. Simple static pools are enough until tenants number in the dozens.
+
+> Source correction: the article's title sets 55 million HTTP requests/s beside 15 clusters. Its own text says Postgres holds *metadata* for services, so that rate is not a database rate. Do not size a cluster from it.
 
 DynamoDB limits to remember (check current docs): 3,000 read units and 1,000 write units per partition. It splits for heat automatically, but cannot split one item, and a sequentially rising sort key defeats it.
 

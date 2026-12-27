@@ -33,6 +33,18 @@ If a phase overruns by more than two minutes, say so and move: "I'll park shardi
 
 Order matters less than coverage. A much-read [seven-step version](https://hackernoon.com/anatomy-of-a-system-design-interview-4cb57d75a53f) (2017, by an engineer formerly at Facebook and Microsoft) puts the API *before* the estimates, because writing the calls exposes requirements you misunderstood; then data model, a diagram of 5-6 boxes, 2-3 components in depth, bottlenecks. Use that order when the scope still feels vague. Its other warning is worth keeping: have a system that works before you scale it. Default to API and data before the diagram, because the access paths decide the store and the diagram then follows. For a pipeline problem (crawler, video processing, analytics) draw the data flow first and derive the stores from it.
 
+**Other published splits, and why ours differs.**
+
+| Source | Requirements | Data and API | Diagram | Deep dive | Scale, failure, wrap-up |
+|---|---|---|---|---|---|
+| [AWS interviewer's framework](https://newsletter.systemdesign.one/p/how-to-prepare-for-system-design-interview) (Jama, 2026) | 5 | 10 | 15 | inside the diagram phase | 5 + 5 |
+| [Seven ways to fail](https://newsletter.systemdesign.one/p/design-system-newsletter) (2023) | 5 | inside the diagram phase | 10 | 15 | 5 |
+| This file, 45 min | 5 + 3 for estimates | 5 | 9 | 15 | 3 |
+
+They agree on five minutes of requirements and on keeping time for checking the result. Jama puts the most time into the architecture and discusses caching, asynchronous work and consistency while drawing. That works if you go deep *as you draw*. If you tend to add boxes instead, use a separate deep-dive phase.
+
+**Checkpoints.** Jama failed an Amazon round in 2021 after drawing at once, without confirming anything, while the interviewer smiled. Friendly silence is not agreement. Ask one short question at the end of each phase: "Is this the right scope?", "Does this data model fit what you had in mind?", "Which failure would you like to explore?" The 2023 post adds: ask *whether* capacity numbers are wanted before spending minutes on them. If the answer is no, still say the one number that decides the design.
+
 ## Requirements
 
 **Functional.** Write verbs, not features: "post a tweet", "read home timeline". Three is the right number. Move the rest to an "extended" list and say it is out of scope unless there is time.
@@ -109,6 +121,8 @@ Where the hard part usually is, by problem family:
 
 ## Failure and wrap-up
 
+**Close by checking against the board.** Read your own requirements list aloud and point at the part that satisfies each one. A requirement with nothing to point at is a gap that you can still name yourself. Then say what you gave up, and what you would build next with another hour.
+
 Walk the main path and kill each box in turn: what does the user see, and how long for? Cover at least a database primary failover, the loss of the cache (can the database take the load cold?), a slow dependency, and a lagging queue. Then name the first bottleneck at 10x, and two or three signals you would alert on.
 
 **Prefer partial failure to total failure.** Say which part may disappear while the rest works. Two patterns from [Hodges' notes](https://www.somethingsimilar.com/2013/01/14/notes-on-distributed-systems-for-young-bloods/) (2013): search stops at a time limit and returns what it has found so far; private messaging is better fully down for a small share of users than missing some messages for everybody. And one feature's outage must not take an unrelated one with it.
@@ -175,6 +189,25 @@ A quick self-test: a mid candidate answers "how"; a senior answers "why this and
 - *Racing to a known answer.* If you have seen the problem before, still ask for requirements and compare two designs, because your reasoning is what is being scored.
 - *Too much detail too early.* One box for the system, then 5-6 components with one line each, then the one or two that the interviewer wants to open.
 
+## Using cheat sheets without being caught by them
+
+A list of components is good for noticing what you forgot, and bad as a design. This [long cheat sheet](https://systemdesign.one/system-design-interview-cheatsheet/) (2022, updated 2023) sketches 16 systems, each as a list of steps. Use it like this: cover the page, design for 35 minutes, then compare. For every component on the sheet that you left out, write down what would break without it. Often the answer is "nothing at this scale".
+
+An interviewer will ask "why?" about each line. Several of its lines do not survive the question:
+
+| The sheet says | Say instead |
+|---|---|
+| Buy a ticket and take the payment with two-phase commit | A card network cannot join your transaction. Hold the seat with an expiry, charge with an idempotency key, then confirm or release (`commerce-and-money.md`) |
+| Rate limiter takes a distributed lock for each user | One atomic operation in the store (a counter increment or a short script) needs no lock |
+| Scheduler evicts its cache of due tasks by LRU | Eviction would drop a job that is due. Bound that set by time window; the database keeps the rest |
+| Crawler never retries 4xx and 5xx pages | 404 and 410 are final. 429 and 503 mean "later": respect `Retry-After` and back off |
+| Partition by place with consistent hashing | Hashing destroys closeness on purpose. Partition by cell or city, and split the hot ones |
+| Relational stores are slow for places because coordinates are floats | The type is not the problem. An ordinary index sorts by one dimension; a spatial index covers two |
+| Doubling of map tiles when zooming out | Each level *in* has four times the tiles; each level out has a quarter |
+| Bellman-Ford for routes, as Dijkstra does not scale | Bellman-Ford is slower still, and only needed for negative weights. Road engines precompute shortcuts (`sd-search-geo-bigdata`) |
+
+The general test for any borrowed line: which requirement needs it, what does it cost, and what happens when it fails?
+
 ## Preparing for a particular company
 
 Read three to five posts from its engineering blog and identify the recurring constraint (payments: correctness; streaming: egress; marketplaces: matching). Interviewers draw questions from their own domain. The blog lists are in `sources.md`. Do not present the company's own architecture back to it as if you derived it; use it to ask better questions.
@@ -185,6 +218,9 @@ Read three to five posts from its engineering blog and identify the recurring co
 - **Review-a-design round**: find the requirement that the design breaks before commenting on style. Rank the findings by harm.
 - **Machine-learning design round**: use the frame in `sd-ml-systems` (objective, data, features, model, serving, monitoring) and keep this file's timing.
 - **Object-oriented round**: use `object-oriented-design.md`.
+- **Front-end round**: the system is the client. Order: requirements, architecture layers, client data model, API, then optimisations, which deserve a good third of the time. Component questions (autocomplete, modal) are judged on keyboard use, focus and async races. Worked example in `frontend-design.md`.
+- **Mobile round**: the marks are in local data, sync, lifecycle and battery, not in the backend. Use `mobile-system-design.md`.
+- **Behavioural round, introductions, resume**: `behavioral-and-resume.md`. Part of it is scored during the design round too, each time you are challenged.
 - AI tools are allowed in some rounds and banned in others. Ask, and follow the rule given.
 
 ## Further reading for this file

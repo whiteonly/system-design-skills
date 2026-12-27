@@ -117,6 +117,21 @@ Derive weights from measured capacity (load test to a latency target), not from 
 | Cache servers, shards | consistent hash, bounded load | one key exceeds a node: replicate or split it |
 | LLM or GPU inference | outstanding work in tokens, queue depth, prefix affinity | cost is known up front: schedule centrally |
 
+### Matching by workload: which stories hold up
+
+A [popular introduction](https://newsletter.systemdesign.one/p/load-balancing-algorithms) (2025) assigns one algorithm to each part of a photo and video app. The pairs are easy to remember, but some of them teach the wrong reason:
+
+| Workload | Article's pick | Verdict |
+|---|---|---|
+| Logins | round robin | fine: short and uniform. Password hashing is CPU-heavy, so watch in-flight if hardware differs |
+| Feed, some servers paused by garbage collection | least response time, ties to fewest connections | right idea; in-flight counts react sooner than a latency average, which only learns from *finished* requests |
+| Photo processing | weighted round robin | **wrong tool**: weights describe servers, not jobs. A costly photo still lands behind another one |
+| Video transcoding | adaptive, an agent reports CPU and memory | works, but a queue is simpler: free workers *pull* the next job, so nobody has to predict load |
+| Watching video | least connections | right for long-lived connections |
+| Chat sessions | hash of client IP | **weak**: offices and carriers share one address, and phones change theirs. Hash the room or user ID, or keep the session in a store |
+
+Rule behind the photo and video rows: if a job takes seconds and its cost is unknown, do not push it through a balancer at all. Queue it.
+
 ## Failure modes
 
 | Symptom | Cause | Fix |

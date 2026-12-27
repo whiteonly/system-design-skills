@@ -13,12 +13,14 @@
 | **Feature toggle** | Code ships dark, flag turns it on | 0 | Flip, seconds | Whoever is targeted | Separating release from deploy |
 | **A/B test** | Split users to measure a *product* effect | small | End experiment | The arm | Product decisions, not safety |
 
+**Choose per component, not per company.** One product may use blue-green for payments, canary or flags for the web interface and plain rolling for internal services ([overview, 2025](https://newsletter.systemdesign.one/p/deployment-patterns)). The question for each is: what does a bad ten minutes cost here, and can we measure it?
+
 They combine. A mature setup is: rolling or canary for the *binary*, flags for the *feature*, A/B on top of flags for the *decision*.
 
-> **Source corrections.** (1) Canary does not mean you have no staging environment; it adds a production check after pre-production ones. (2) Blue and green are only labels, and the idle one is a second production-grade fleet rather than "staging": it uses production config and usually the same database. (3) A/B testing is an experiment method, not a deployment strategy: it needs sticky assignment and statistical power, while a canary needs quick detection of harm.
+> **Source corrections.** (1) Canary does not mean you have no staging environment; it adds a production check after pre-production ones. (2) Blue and green are only labels, and the idle one is a second production-grade fleet rather than "staging": it uses production config and usually the same database. (3) A/B testing is an experiment method, not a deployment strategy: it needs sticky assignment and statistical power, while a canary needs quick detection of harm. (4) The overview above starts its example canary at 10% and then goes to 50% and 100%. With a million users, the first step already exposes 100,000. Start at 1% or less if traffic allows, and let measurements, not a fixed ladder, open the next step. (5) It also allows switching blue and green through DNS; see below why not.
 
 ## Rolling
-Old and new run together for the whole roll, so the versions must be compatible: APIs, sessions, cache entries, messages, schema. Batch size is limited by capacity: with 60% utilisation, taking out 25% raises the rest to 60 / 0.75 = 80%. Kubernetes arithmetic is in [kubernetes-workloads.md](kubernetes-workloads.md).
+Old and new run together for the whole roll, so the versions must be compatible: APIs, sessions, cache entries, messages, schema. A roll is not a canary: if ten batches follow each other every minute, a bad version that passes its readiness check is everywhere in ten minutes. Pause after the first batch, or stop automatically on error rate, if you want the small exposure that rolling is often credited with. Batch size is limited by capacity: with 60% utilisation, taking out 25% raises the rest to 60 / 0.75 = 80%. Kubernetes arithmetic is in [kubernetes-workloads.md](kubernetes-workloads.md).
 
 ## Blue-green
 - Warm the idle fleet (JIT, caches, pools) before switching, or shift 10%, 50%, 100% through weights.

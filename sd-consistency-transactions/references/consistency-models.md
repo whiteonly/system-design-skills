@@ -1,6 +1,6 @@
 # Consistency models
 
-Contents: The ladder · Weak, eventual and strong in plain terms · Linearizable vs serializable · Session guarantees · Implementing read-your-writes · Patterns for eventual consistency · Bounding and measuring staleness · Testing
+Contents: The ladder · Weak, eventual and strong in plain terms · Linearizable vs serializable · Session guarantees · Implementing read-your-writes · Strong reads through a cache · Patterns for eventual consistency · Bounding and measuring staleness · Testing
 
 ## The ladder
 
@@ -27,6 +27,14 @@ Causal+ (causal with convergent conflict handling) is close to the strongest mod
 **The inconsistency window** is the time from an update until every observer is sure to see it. The term is from [Vogels, 2008](https://www.allthingsdistributed.com/2008/12/eventually_consistent.html), who treats its length as something the designer sets. Without failures it depends on network delay, load and the number of replicas; with failures it has no bound. His practical target is *user-perceived* consistency: keep the window shorter than the time until that user's next page load. That covers people who click, not code that reads straight after writing, and not redirects after a form post.
 
 You probably run an eventually consistent system already: any relational primary with asynchronous read replicas is one, and after a failover before the log was shipped, the promoted copy serves old values.
+
+> **Source corrections**, to a [2023 overview of consistency patterns](https://systemdesign.one/consistency-patterns/) whose weak, eventual and strong split is otherwise the one above:
+> - It lists S3 as eventually consistent. That ended in December 2020.
+> - It gives Cassandra's lightweight transactions as an example of causal consistency. They run Paxos on one partition and are linearizable there; ordinary Cassandra operations are not even causal.
+> - It draws strong consistency as "wait for the replicas to acknowledge". That protects durability. A replica may have received a write without applying it, and reads during a failover can still go back in time. Strong reads also need a rule for *who may answer*.
+> - It places two-phase commit among consensus protocols. 2PC blocks when its coordinator is lost; consensus continues with a majority.
+>
+> Its best advice: whether stale data is acceptable is a question for the business owner of that data, and one system can use several models at once.
 
 Further reading: [Transactions across data centers](http://snarfed.org/transactions_across_datacenters_io.html).
 
@@ -74,6 +82,22 @@ WAIT FOR LSN '0/0306EE20' WITH (TIMEOUT '200ms', NO_THROW);
 Before 19, poll `pg_last_wal_replay_lsn() >= :lsn`. MySQL: `WAIT_FOR_EXECUTED_GTID_SET(gtid, timeout)`. MongoDB: causally consistent sessions with majority read and write concern. DynamoDB: `ConsistentRead=true`. After a failover, compare timelines as well as positions.
 
 A cache in front undoes all of this unless it checks the version too: a slow reader can put an old value back after an invalidation. sd-caching covers that race.
+
+## Strong reads through a cache: the S3 witness
+
+Usually a cache makes reads weaker than the store behind it. [Amazon S3, as described in 2025](https://newsletter.systemdesign.one/p/s3-strong-consistency) (public part), shows how to keep both. S3 holds object metadata apart from the bytes, with a cache in front. The cache is partitioned, so a write could land in one part while a read asked another and got old metadata.
+
+- **Write**: the coordinator updates cache and metadata store synchronously, and tells a small in-memory service, the *witness*, that this object has a newer version. The store keeps a log that orders the changes.
+- **Read**: take the cached entry, ask the witness whether it is current, and go to the store only if it is not.
+
+Why it pays: the check is far smaller than the data. The witness keeps one version per object and never the metadata itself, so it can stay in memory and answer quickly, and most reads still end at the cache.
+
+To reuse the idea, settle these (my reasoning, not the article's):
+- The witness may be wrong in **one direction only**. "Stale" about a fresh entry costs one extra read. "Fresh" about a stale entry breaks the guarantee. After a restart it must answer "unknown", and unknown means go to the store.
+- It must learn of the new version before the write is acknowledged. Told afterwards, there is a window in which a reader gets old data marked fresh.
+- It sits on every read, so its availability multiplies into yours. Falling back to the store keeps answers correct, and the store must survive that load.
+
+It suits large values with cheap version checks. If the value is about as small as its version, read the store. S3 has been strongly consistent since December 2020, so application code that waits or retries for a new object to appear can go.
 
 ## Patterns for eventual consistency
 

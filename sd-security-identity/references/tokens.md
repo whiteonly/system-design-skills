@@ -76,6 +76,12 @@ It fixes algorithm confusion, not theft, revocation, or missing audience checks.
 
 Browser to your own app: session in a cookie. API called by third parties: opaque or short JWT access token through OAuth. Between internal services: short JWT (or PASETO if closed). One-time action links: random string stored hashed; signing buys nothing because you need state for single use.
 
+### Do you need JWT to scale out?
+
+The usual story, told for example in [How JWT Works (2025)](https://newsletter.systemdesign.one/p/how-jwt-works) (public part), has four steps: sessions in one server's memory; several servers, so sticky routing; uneven load, so a shared session store; then JWT, because the store couples everything and is a single point of failure.
+
+> Source correction: the last step does not follow. A replicated store is not a single point of failure, and the app already depends on a database that is harder to scale. Dropping the store also gives up instant logout and immediate role changes, and most teams then add a revocation store, which is the same dependency again. Stop at the shared store for one application. Go on to JWT when verifiers *cannot* share it: other teams, regions, companies.
+
 ### Where a browser keeps a token
 
 | Place | Script can read | Sent automatically (CSRF) | Verdict |

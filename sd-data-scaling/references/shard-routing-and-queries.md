@@ -18,6 +18,19 @@ Rule: with an existing MySQL or Postgres estate and many services, choose a prox
 
 You can use the method without the proxy: log queries, simulate a key, and count the share that would route to one shard before committing to it.
 
+**What a full proxy tier contains: Vitess.** YouTube built it when sharding logic, stale-read handling and connection limits had all ended up in application code ([overview, May 2024](https://newsletter.systemdesign.one/p/vitess-mysql)). The parts are a useful checklist for any design of this kind:
+
+| Part | Job | If it fails |
+|---|---|---|
+| VTGate, stateless proxy, many copies | Speaks the MySQL protocol, picks shards, pools connections, caps concurrent transactions | Others take over |
+| VTTablet, sidecar at each MySQL | Protects its server: adds `LIMIT` to unbounded queries, lets identical concurrent reads share one result, runs backups | That one server is out |
+| Topology store (etcd, ZooKeeper) | Schemas, sharding scheme, who is leader | VTGate continues on its cached copy; changes stop |
+| vtctld, control server | Updates the topology | No admin actions, traffic unaffected |
+
+The split to copy is protection *next to* each database and routing *in front of* all of them: a proxy alone cannot stop a client that bypasses it, and a sidecar alone cannot see other shards.
+
+> Source corrections: the overview says Vitess supports MariaDB; that support has been removed (recalled, check the compatibility page). Its headline of 2.49 billion users says nothing about query rate, since video bytes and most reads never touch MySQL.
+
 Routing rules to insist on:
 - **The key travels explicitly** in the request context. A query without it is rejected unless marked as an allowed scatter query. This turns a silent performance bug into a failing test.
 - **The map is versioned** and cached at each router. Shards check ownership and answer "moved", and the router refreshes and retries.
@@ -85,6 +98,8 @@ Now it is 16 × 20 = 320 rows on every page, however deep.
 | Seen in | Elasticsearch, Cassandra local indexes, sharded SQL | DynamoDB GSI (async), Spanner (transactional), Vitess lookup vindex |
 
 Choose global for selective, frequent lookups (find a user by email). Choose local when the key is in the query anyway. An async global index can return a row that no longer matches, so re-check the predicate on the row. The index has its own hot spots: an index on `status` puts all `active` rows on one shard.
+
+A global index saves work only if each indexed value leads to *few* shard keys. Quora ([same retelling as in partitioning.md](https://newsletter.systemdesign.one/p/mysql-sharding)) calls it a cross-shard index and names the bad case: a value whose rows sit under many shard keys costs the index lookup and then nearly the full scatter. Check the distribution first: `SELECT count(DISTINCT shard_key) ... GROUP BY indexed_column`.
 
 **A strongly consistent global index without locks: write an intent.** Uber's LedgerStore ([2024](https://www.uber.com/en-IN/blog/how-ledgerstore-supports-trillions-of-indexes)), over 2 trillion index entries for an immutable ledger, works like this:
 1. Write the index entry marked *intent*. If this fails, fail the whole insert.

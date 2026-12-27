@@ -80,16 +80,16 @@ Read only what the question needs.
 
 | File | Read it when |
 |---|---|
-| [compute-models.md](references/compute-models.md) | VM vs container vs microVM vs serverless; isolation; cloud native meaning, migration, anti-patterns |
-| [docker-containers.md](references/docker-containers.md) | Dockerfiles, image size, build cache, run-time limits, container exit codes |
+| [compute-models.md](references/compute-models.md) | VM vs container vs microVM vs serverless; how hypervisors work, vCPU overcommit, NUMA; isolation; cloud native meaning, migration, anti-patterns |
+| [docker-containers.md](references/docker-containers.md) | Docker's runtime chain, namespaces, Dockerfiles, image size, build cache, run-time limits, container exit codes |
 | [kubernetes-architecture.md](references/kubernetes-architecture.md) | Control plane, workload types, Services and Gateway, DNS, storage, scheduling, multi-tenancy |
 | [kubernetes-workloads.md](references/kubernetes-workloads.md) | Writing or reviewing manifests: requests and limits, probes, shutdown, design patterns, operators, stateful and quorum systems |
 | [kubernetes-operations.md](references/kubernetes-operations.md) | Something is failing; kubectl; upgrades; choosing ecosystem tools |
 | [autoscaling.md](references/autoscaling.md) | Signals, HPA and node scaling, queue-based and predictive scaling, scaling incidents |
 | [scheduling-orchestration.md](references/scheduling-orchestration.md) | Cluster schedulers, distributed cron, Airflow, durable workflows |
-| [ci-cd.md](references/ci-cd.md) | Pipelines, slow or flaky CI, merge queues, supply-chain security |
+| [ci-cd.md](references/ci-cd.md) | Pipelines, branching models, artifact naming, runners, slow or flaky CI, merge queues, supply-chain security |
 | [deployment-strategies.md](references/deployment-strategies.md) | Rolling, blue-green, canary, shadow, flags, rollback, zero-downtime migrations |
-| [iac-config.md](references/iac-config.md) | Terraform and state, GitOps, drift, static and dynamic configuration |
+| [iac-config.md](references/iac-config.md) | Terraform internals, state and dependencies, GitOps and Argo CD, push vs pull security, drift, static and dynamic configuration |
 | [repos-builds.md](references/repos-builds.md) | Monorepo vs many, large Git repos, Bazel and caching, Brazil, changing code across many repos, dependency graphs |
 | [cloud-services.md](references/cloud-services.md) | Translating AWS, Azure and GCP; which service; accounts; lock-in |
 | [cloud-networking.md](references/cloud-networking.md) | VPC layout, endpoints, peering, NAT, IP planning, "cannot connect" |
@@ -130,6 +130,8 @@ When a question goes beyond these files:
 - **Treating blue-green as instant rollback** while the new version has already written data the old one cannot read.
 - **Config pushed everywhere at once** with none of the staging that code gets.
 - **Terraform state in Git**, or one state file for everything.
+- **Believing GitOps makes CI harmless.** With automatic sync, write access to the environment repo is write access to production. Protect the branch and verify image signatures.
+- **Removing a Terraform block to "stop managing" something.** The next apply deletes the object; use a `removed` block.
 - **Canary too small or too short** to detect the failure it is meant to catch.
 - **Cron or Airflow without a missed-run alert.** A dead scheduler reports no failures.
 - **Building a merge queue before counting conflicts.** If combined changes rarely break trunk, validate, rebase and push is enough.

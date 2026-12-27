@@ -1,11 +1,11 @@
 ---
 name: sd-interview
-description: "System design interview practice and complete worked designs. Use for prompts like design Twitter, Uber, WhatsApp, Netflix, a URL shortener, rate limiter, ticket booking, web crawler, stock exchange or parking lot; for mock interviews, scoring an answer, study plans, back-of-the-envelope estimates, senior or staff expectations, object-oriented design rounds, and what happens when you type a URL. Also use to sketch a product backend from scratch. For depth on one component use its topic skill (sd-caching, sd-databases); for how real companies built it, sd-case-studies."
+description: "System design interview practice and complete worked designs. Use for prompts like design Twitter, Uber, WhatsApp, Netflix, ChatGPT, a URL shortener, rate limiter, ticket booking, web crawler, stock exchange or parking lot; for mock interviews, scoring, study plans, back-of-the-envelope estimates, senior or staff expectations; for mobile (offline sync), front-end and object-oriented design rounds; for behavioral interviews (STAR) and engineer resumes; and for what happens when you type a URL. For depth on one component use its topic skill (sd-caching); for real systems, sd-case-studies."
 ---
 
 # System design interviews
 
-Worked designs for about 50 problems, the method for running a round, estimation, mock interviews with a scoring rubric, and object-oriented design with tested code.
+Worked designs for about 60 problems, the method for running a round, estimation, mock interviews with a scoring rubric, mobile and front-end rounds, object-oriented design with tested code, and the behavioural and resume side of the loop.
 
 ## How to work a problem here
 
@@ -17,6 +17,7 @@ First find out which of these the user wants, because the right behaviour differ
 | Practice or a mock | Be the interviewer: short vague prompt, one question per message, no teaching until the end. Read `references/mock-and-study.md` |
 | Feedback on their answer | Score with the rubric, quote evidence, name the two changes that matter most |
 | Help inside their attempt | Give the smallest hint that unblocks them, not the solution |
+| Behavioural practice or a resume review | Work only from their facts, never invent numbers. Read `references/behavioral-and-resume.md` |
 | A study plan | Ask time available, level, target company; then use the plan tables |
 | A real system to build | Use the design as a start, but use their numbers, team and existing stack, and prefer the smallest version |
 
@@ -62,21 +63,25 @@ Look for the *one hard thing* in each problem and spend most of the effort there
 | Problem | File in `references/` |
 |---|---|
 | URL shortener (TinyURL, Bitly), Pastebin, unique ID generator (Snowflake) | `links-and-ids.md` |
-| Twitter timeline and search, Facebook news feed, Facebook timeline, Instagram and picture sharing, social graph and shortest path, graph search | `feeds-and-social.md` |
+| Twitter timeline and search, Facebook news feed, Facebook timeline, Instagram and picture sharing, social graph and shortest path, graph search, tagging service | `feeds-and-social.md` |
 | WhatsApp, Messenger, Facebook chat, chat on Redis, push notifications, email delivery, Gmail | `messaging-and-email.md` |
-| Netflix, YouTube, live broadcast (ESPN), live social streaming (Twitch) | `video.md` |
+| Live comments on a video, online presence, distributed counter (likes, viewers, unread badges), shared real-time platform | `live-interaction.md` |
+| Netflix, YouTube, live broadcast (ESPN), live social streaming (Twitch), music streaming (Spotify) | `video.md` |
 | Uber, DoorDash, AirTags, blurring faces and plates on maps | `location.md` |
 | Web crawler, Google search, query cache, Amazon sales rank, top-K, trending, recommendations | `search-crawl-rank.md` |
 | Key-value store, cache (Memcached), CDN, rate limiter, S3, garbage collection | `infrastructure.md` |
-| Google Docs, Dropbox | `collaboration-and-files.md` |
-| BookMyShow, IRCTC, e-commerce, payment gateway (Stripe), subscriptions (Adobe), stock exchange, Mint | `commerce-and-money.md` |
-| Online chess, chess engine, card game, real-time game (WarCraft) | `games.md` |
+| Google Docs, Dropbox, Kanban board (Trello) | `collaboration-and-files.md` |
+| BookMyShow, hotel and home booking (Airbnb, Booking.com), IRCTC, e-commerce, payment gateway (Stripe), subscriptions (Adobe), stock exchange, Mint | `commerce-and-money.md` |
+| Online chess, chess engine, card game, real-time game (WarCraft), leaderboard | `games.md` |
 | Google Analytics, anomaly detection and PagerDuty, experiment platform, cloud provider (AWS) | `analytics-and-ops.md` |
+| ChatGPT, or any chat assistant on a language model | `llm-product-designs.md` |
+| Mobile round: offline photo feed, sync engine, outbox, push, local database | `mobile-system-design.md` |
+| Front-end round: timeline UI, client store, pagination, windowed lists | `frontend-design.md` |
 | Scaling to millions on AWS, several datacentres | `scaling-and-regions.md` |
 | Parking lot, call center, deck of cards, hash map, LRU cache, chat server, circular array (classes and code) | `object-oriented-design.md` |
 | "What happens when you type a URL", press Play, send money; I/O wait, Paxos, locks, isolation | `browser-and-low-level.md` |
 
-**A problem that is not listed**: match it by its hard part, then reuse the nearest design. Examples: Airbnb is seat booking with date ranges plus geo search; Slack is chat with larger channels and search; Google Calendar is recurring events plus notifications; a job scheduler is durable timers (`analytics-and-ops.md`) plus leases; Yelp is the restaurant lookup in DoorDash; Reddit or Quora is a feed built per topic plus vote counting and ranking; type-ahead is top-K per prefix, precomputed (`sd-search-geo-bigdata`); a leaderboard is top-K with a sorted set.
+**A problem that is not listed**: match it by its hard part, then reuse the nearest design. Examples: Slack is chat with larger channels and search; Google Calendar is recurring events plus notifications; a job scheduler is durable timers (`analytics-and-ops.md`) plus leases; Yelp is the restaurant lookup in DoorDash; Reddit or Quora is a feed built per topic plus vote counting and ranking; type-ahead is top-K per prefix, precomputed (`sd-search-geo-bigdata`); a shareable favourites list is a small document with an access list.
 
 ## Reference map
 
@@ -84,8 +89,9 @@ Look for the *one hard thing* in each problem and spend most of the effort there
 |---|---|
 | `references/method.md` | Someone asks how to approach a round, about levels, phrasing, timing, or recovering from trouble |
 | `references/estimation.md` | You need any number: latency, capacity, sizing formulas, worked examples |
-| `references/mock-and-study.md` | Mock interview, scoring, drills, study plans, books, papers |
-| The 14 design files above | A named problem; read only the section you need |
+| `references/mock-and-study.md` | Mock interview, scoring, drills, microservices concept questions, study plans, books, papers |
+| `references/behavioral-and-resume.md` | Behavioural rounds, the introduction, STAR stories, resume bullets and tailoring |
+| The 18 design files above | A named problem; read only the section you need |
 | `references/sources.md` | You need the original links |
 
 ## Going deeper
@@ -110,7 +116,10 @@ When the user keeps asking "and then?", go down one box at a time: choose the co
 - A cache with no answer to "what if it is empty?"
 - Naming Kafka, Redis or Cassandra without the property that is needed.
 - Treating a timeout from a payment provider as a failure.
+- Counting open sessions as busy connections. Each resource has its own holding time.
+- In a mobile round, designing the backend and leaving the phone as one box.
 - As mock interviewer: teaching too early, or praising a weak round.
+- Filling in a user's resume or story with numbers they did not give.
 
 ## Related skills
 

@@ -70,7 +70,7 @@ Normalize the system of record to 3NF/BCNF. Denormalize one read path at a time,
 | [time-series.md](references/time-series.md) | Metrics, sensor and event data, cardinality, compression, retention |
 | [olap-columnar.md](references/olap-columnar.md) | OLTP vs OLAP, star/snowflake schema, column stores, Druid, Redshift, Presto/Trino |
 | [connections-migrations.md](references/connections-migrations.md) | Pool sizing, proxies, zero-downtime schema change, backfills, upgrades, replacing a primary, moving data, monitoring |
-| [probabilistic-structures.md](references/probabilistic-structures.md) | Bloom filters, HyperLogLog, count-min, quantile sketches, Merkle trees |
+| [probabilistic-structures.md](references/probabilistic-structures.md) | Bloom, quotient and cuckoo filters, HyperLogLog, count-min, quantile sketches, Merkle trees |
 | [sources.md](references/sources.md) | Links to papers, docs and company write-ups on all of the above |
 
 Typical pairs: "slow query" needs query-tuning and indexing. "Design the DynamoDB table" needs key-value-dynamodb and, if the choice is still open, choosing-a-database. "Writes are slow or disk is full" needs storage-engines.

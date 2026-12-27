@@ -203,3 +203,21 @@ Fixed blocks fail for insertions: one byte added at the start shifts every bound
 **Bottlenecks and failures.** A folder with 100k members (fan out on read), a client that deletes everything (detect mass deletion, ask, allow rewind of the account), hot namespaces, garbage collection of unreferenced blocks (`infrastructure.md`). Watch: time to sync p95, 409 rate, blocks requested but never uploaded, cursor resets.
 
 **Follow-ups.** Placeholders that download on open, sync between devices on one LAN, selective sync, team-wide permissions, ransomware recovery. Talk: [How we've scaled Dropbox](https://www.youtube.com/watch?v=PE4gwstWhmc).
+
+## Design a Kanban board like Trello
+
+**The hard part.** Several people drag cards at once, some of them offline. The scale of one board is tiny.
+
+**Scope.** Boards with lists of cards; move and edit cards; others see it within a second; offline changes are sent later.
+
+**Data model.** `boards(id, version)`, `lists(id, board_id, position)`, `cards(id, board_id, list_id, position, title, body, field_versions)`, `changes(board_id, seq, actor, op)`. Partition by `board_id`: all work happens within one board.
+
+**Order without renumbering.** Give each card a sortable position *between* its neighbours. Moving a card then writes one row, not the whole list. Two people can choose the same position, so break ties by card ID. Positions grow longer with repeated inserts at one place, so rebalance a list now and then on the server.
+
+**Live updates.** The client sends an operation with an ID. The server applies it in a transaction, takes the next `seq` of the board, stores the change and publishes it to the connections that watch this board. A client that sees a gap in `seq`, or reconnects, asks for the changes after its last number. If the log no longer reaches back, it reloads the board.
+
+**Conflicts.** The [cheat sheet's sketch](https://systemdesign.one/system-design-interview-cheatsheet/) (2022) uses last-write-wins. Apply it per field and in server order: a title edit and a move at the same time should both survive. For the long description, either lock softly ("Ana is editing") or compare versions and offer both texts. Moving a card that was deleted meanwhile is rejected and shown.
+
+**Failures.** Lost connection: keep working from the local copy with an outbox (`mobile-system-design.md`). Reading changes from a lagging replica right after reconnect can miss some, so read them from the primary or wait until the replica has reached the required `seq`.
+
+**Follow-ups.** Automation rules (consumers of the change log), search, permissions per board checked at subscribe time, a board with 10,000 cards (load lists lazily, archive).

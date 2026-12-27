@@ -2,7 +2,7 @@
 
 For an application engineer: decide whether you need it, pick the strategy, size it, and recognise what went wrong. PyTorch API names below were checked against its FSDP tutorial in December 2026; re-check for your version.
 
-Contents: Do you need it · Memory first · Precision · Data parallelism · Large batches · Sharding and model parallelism · Fine-tuning on a budget · Data larger than memory · Boosted trees and classical ML at scale · Operating long jobs · ML platforms · Failures
+Contents: Do you need it · Memory first · Precision · Data parallelism · Large batches · Sharding and model parallelism · Fine-tuning on a budget · Data larger than memory · Boosted trees and classical ML at scale · Operating long jobs · What the cluster is made of · ML platforms · Failures
 
 ## Do you need it
 
@@ -170,6 +170,7 @@ optimizer = torch.optim.AdamW(model.parameters(), lr=1e-4)   # create after shar
 - A few hundred to a few thousand excellent examples beat a large noisy set. Mask the prompt out of the loss. Use the exact chat template used in serving.
 - Many adapters can share one base at serving time, which suits per-customer variants.
 - Decide first whether to fine-tune at all: see [LLM applications](llm-applications.md).
+- Data, memory table, base model choice, preference tuning, reinforcement learning and release gate: [fine-tuning LLMs](fine-tuning-llms.md).
 
 ## Data larger than memory
 
@@ -199,6 +200,28 @@ Before copying, try one modern machine or GPU with `hist` and downsampled negati
 - Watch: loss, gradient norm, learning rate, examples/s, data-wait fraction, device utilisation and memory, communication time, validation at intervals.
 - Schedule all workers of a job together (gang scheduling), otherwise two half-started jobs deadlock the cluster.
 - Kill rules: divergence, no improvement, budget reached.
+
+## What the cluster is made of
+
+You may never build one, but its limits explain your quotas, prices and slow jobs. The hardware facts come from [an overview of AI data centres](https://newsletter.systemdesign.one/p/what-is-ai-infrastructure) (2026); the design advice and sums are mine.
+
+**Power, cooling, floor space** come first. A dense GPU rack draws 80-120 kW. Air struggles to carry that heat away, so coolant runs through plates on the chips. A site's power supply, not its budget, often caps the number of GPUs. When a region has no capacity, reserve early or design for several regions.
+
+**Links, fastest first**
+
+| Link | Joins | Put here |
+|---|---|---|
+| NVLink | GPUs in one server or rack unit | Tensor parallel |
+| InfiniBand, or RDMA over Ethernet (RoCE) | Servers | Data and pipeline parallel |
+| Ordinary Ethernet | Everything else | Data loading, control |
+
+RDMA lets a network card write straight into another machine's memory without the operating system, and GPUDirect does so into GPU memory. If a job falls back to plain TCP, it still runs, only much slower. Check which transport is in use before blaming the model.
+
+**Storage tiers**: NVMe in the node for the active shards and fresh checkpoints, a parallel file system (Lustre, GPFS) shared by the nodes, object storage for raw data and old checkpoints. An idle GPU costs the same as a busy one, so copy data up a tier *before* the job gets its GPUs.
+
+**Why more GPUs stop helping.** With a fraction s that can't be parallelised, speed-up is at most 1 / (s + (1 − s)/N). At s = 1% and 1,024 GPUs that is 91×, or 9% efficiency. Keeping the batch per GPU fixed, so the work grows with N, eases this limit until learning suffers from the large batch. Communication that *grows* with N is a second cost on top, which Amdahl's law doesn't contain.
+
+**Source corrections.** The overview calls GPU memory "usually tens of gigabytes"; current data-centre parts are at about 80 GB and well above. It compares a rack with 40 homes at full load; an average US home draws about 1.2 kW over the year, so 100 kW is nearer 80 homes on average. Use kilowatts. "At most two hops between servers" holds for one leaf-spine layer; very large clusters need a third tier, so placement matters.
 
 ## ML platforms
 

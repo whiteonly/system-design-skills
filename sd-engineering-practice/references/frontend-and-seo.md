@@ -80,7 +80,7 @@ Work in this order; each step is useless if an earlier one dominates.
 1. **Server and network**: cache HTML at the edge, avoid redirects, `preconnect` to the critical origin. The first TCP window is about 10 packets x 1,460 B ≈ 14 KB, so put what the first paint needs there.
 2. **LCP resource**: discoverable in HTML, `fetchpriority="high"`, right size and format (AVIF/WebP, `srcset`), and *never* `loading="lazy"`.
 3. **JavaScript**: ship less.
-   - *Code splitting* per route and *dynamic `import()`* on interaction.
+   - *Code splitting* per route and *dynamic `import()`* on interaction. Split more than scripts: [Discord](https://newsletter.systemdesign.one/p/what-is-code-splitting-in-react) (retold 2023) also splits styles, fonts and translations, and sends only the relevant language file, so adding a locale costs existing users nothing. Too many tiny chunks lose again through request overhead, worse compression and import waterfalls, so start at routes and split further only where a bundle report shows a large, rarely used part. Remove unused features before splitting them.
    - *Tree shaking* needs ES modules and `"sideEffects": false`; barrel files defeat it.
    - *Compression*: Brotli for static, zstd or gzip for dynamic. Minify as well.
 4. **Main thread**: split tasks over 50 ms (`scheduler.yield()`), use workers, debounce, memoise costly components.
@@ -111,7 +111,46 @@ Work in this order; each step is useless if an earlier one dominates.
 
 Default: content → SSG or cached SSR; app behind login → CSR or light SSR; shop → cached SSR/ISR for catalogue, client-side for cart. **Hydration** is SSR's hidden bill: the page looks ready but ignores taps until JS runs, which shows up as poor INP.
 
-Micro-frontends solve team independence, not performance. Expect duplicated frameworks and inconsistent UI; adopt only when many teams truly need separate deploys.
+Micro-frontends solve team independence, not performance. Expect duplicated frameworks and inconsistent UI; adopt only when many teams truly need separate deploys. Module federation can share one copy of a library at runtime, which in turn ties the teams to compatible versions of it.
+
+Mix modes per route rather than per site. A shop in the [frontend concepts overview](https://newsletter.systemdesign.one/p/frontend-system-design) (2025) uses static pages for home and categories, ISR for products, SSR for the account and client rendering for the cart. With ISR the first visitor after expiry still gets the old page while the rebuild runs, so load price and stock separately and check them again on the server at checkout.
+
+## State, data and offline use in the browser
+
+Decide for each piece of data who owns the truth. Many state bugs come from copying server data into a global store, where nobody refreshes it.
+
+| State | Example | Keep it in |
+|---|---|---|
+| Local | Open modal, half-typed field | The component |
+| URL | Filters, tab, page | The query string, so that links and the back button work |
+| Global client | Theme, session summary | Small store or context |
+| Server cache | Profile, lists, chart data | A query library (TanStack Query, SWR, Apollo) with key, stale time and invalidation after writes |
+
+**Browser storage**
+
+| Store | Fits | Avoid for |
+|---|---|---|
+| Memory | Data for this page view | Anything that must survive a reload |
+| `localStorage` | Small settings; roughly 5 MB of strings, synchronous | Large data (blocks the main thread); session tokens, since any injected script can read them |
+| IndexedDB | Large or structured data, offline queues | Data you cannot afford to lose: browsers may evict it |
+| Cache API + service worker | App shell, assets, GET responses | Responses of a signed-in user without clearing at logout |
+
+Give each cached response an expiry by how wrong it may be: an article for minutes, its comments for seconds, a balance not at all.
+
+**Service workers** are scripts that sit between page and network and can answer from a cache, which gives fast repeat visits and offline use. Together with a web app manifest and HTTPS they make an installable progressive web app. Choose a strategy per resource: cache first for hashed assets, network first with a fallback for HTML, stale-while-revalidate for avatars and similar. Offline *writes* need a queue with client-generated ids, replayed idempotently, and a rule for conflicts. A worker outlives your deploy, so ship its update path and kill switch in the first version.
+
+**Fetching**: load route data in parallel at the route level, to avoid request waterfalls. API style, cursor or offset paging, and WebSocket, SSE or polling belong to sd-api-design. **Source clarification**: the overview says cursor paging never repeats or misses items; that holds only when the sort key is unique and does not change. A list sorted by "last updated" still moves items across the cursor.
+
+**Security boundary**: validation in the browser is a convenience for honest users. Every rule must hold on the server too. Threats and headers (XSS, CSRF, CSP): sd-security-identity.
+
+## Accessibility and shared components
+
+Treat both as architecture, because retrofitting them touches every screen.
+
+- Use real elements (`button`, `a`, `label`, headings) before ARIA. Everything must work by keyboard with visible focus; after a client-side route change, move focus and announce the new page.
+- Contrast at least 4.5:1 for normal text (WCAG AA). Do not signal by colour alone. Public bodies, and many businesses, are legally bound in numerous countries.
+- Automated checks (axe, Lighthouse) in CI catch only part of the problems; add a keyboard and screen-reader pass for main journeys.
+- Put the fix in the shared component once. A set of 10-20 components (button, field, dialog, table) is enough for a small team; Shopify's Polaris and IBM's Carbon are public examples to study. Version the library like an API.
 
 ## Front-end failure modes
 
@@ -124,6 +163,8 @@ Micro-frontends solve team independence, not performance. Expect duplicated fram
 | Memory climbs in an SPA | Listeners, timers, detached DOM | Clean-up; heap snapshots |
 | Blank page | One uncaught error | Error boundaries, error-rate alert per release |
 | Slow only for some | Long tail of devices and networks | Segment RUM by device, country, connection |
+
+**Watching the client.** Server dashboards stay green while a script error blanks the page. Collect uncaught errors and unhandled rejections with release, route template, browser and recent user actions; upload source maps privately to the error tool; alert on error rate per release and on the *absence* of success events such as completed checkouts. Check input masking before turning on session replay, since recordings can capture personal data. See sd-observability for real-user monitoring.
 
 ## Search engine optimisation
 

@@ -28,6 +28,16 @@ Capacity: `worker_processes x worker_connections`, and each proxied request uses
 
 A consequence for balancing: without a shared `zone`, every worker keeps its own counts, so `least_conn` and `max_fails` work on 1/N of the picture.
 
+**Shared memory** joins the separate worker processes. The index of the disk cache (`keys_zone`), rate-limit counters (`limit_req_zone`) and upstream state (`zone`) live there, guarded by a lock. Limits therefore hold per machine but not across machines: 4 proxies with a limit of 100/s let 400/s through.
+
+**"One million connections on one server"** is a common headline, also of [this explainer](https://newsletter.systemdesign.one/p/how-does-nginx-work) (2024), which gives no test conditions. It is plausible for *idle* connections and says little about traffic:
+- Memory: at an assumed 10-50 KB per TLS connection including kernel buffers, 1 M need 10-50 GB.
+- Limits: `worker_connections`, `worker_rlimit_nofile` and the kernel's file limits must all be raised; defaults stop far earlier.
+- Proxying adds a second connection per active request and the port limit towards each backend.
+- Work: if each client sends one request every 10 s, that is 100,000 requests/s, a different machine from the idle one.
+
+*Source corrections:* the article says that the thread pool is shared between workers and takes over blocking or CPU-heavy tasks in general. Each worker process has its own threads (32 by default), and they are used only where configured, chiefly for file reads and writes with `aio threads`. TLS handshakes and compression run on the worker's event loop, so expensive ones delay every connection on that worker (recalled; check the current docs).
+
 ## Nginx
 
 ```nginx

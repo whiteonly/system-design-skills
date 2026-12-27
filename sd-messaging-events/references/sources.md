@@ -1,6 +1,6 @@
-# Sources (118 links)
+# Sources (120 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -191,3 +191,13 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Fuse ESB](https://www.redhat.com/en/technologies/jboss-middleware/fuse)
 - [Amazon EventBridge](https://aws.amazon.com/eventbridge)
 - [Greg Young](https://twitter.com/gregyoung)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design fundamentals
+
+- [How Kafka Works](https://newsletter.systemdesign.one/p/how-kafka-works)
+- [How Message Queues Work](https://newsletter.systemdesign.one/p/what-is-a-message-queue) (public part only)

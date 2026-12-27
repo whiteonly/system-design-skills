@@ -2,7 +2,7 @@
 
 Tags: [V] opened and checked December 2026, [S] secondary, [R] recalled.
 
-Contents: Uber (dispatch, 1,000 services, API layer, domains, stack), Airbnb, Shopify, McDonald's, Amazon, Zerodha, Integration platforms, Others
+Contents: Uber (dispatch, 1,000 services, API layer, domains, stack), Lyft, Apple AirTag, Airbnb (phases, service types, page streaming), Shopify (pods, payment rules, flash sales), SeatGeek waiting room, McDonald's, Amazon, PayPal, Zerodha, Tinder, Integration platforms (Zapier), Others
 
 Salesforce, TripAdvisor, Playfish, PlentyOfFish and eBay are in [web-scale-classics.md](web-scale-classics.md).
 
@@ -94,6 +94,44 @@ From a guide compiled out of Uber blogs, with mixed dates [S]; treat it as vocab
 
 The Postgres-to-MySQL story is in [incidents-reversals.md](incidents-reversals.md); CI/CD in [developer-platforms.md](developer-platforms.md).
 
+## Lyft: nearby drivers, shared rides, map data
+
+Source: [newsletter summary, April 2024](https://newsletter.systemdesign.one/p/lyft-engineering) [S], free part only. It compiles Lyft posts without dating them. The title gives 21 million users.
+
+**Nearby drivers.** Positions live in a Redis cluster, split by small map cells.
+
+| Option | Verdict |
+|---|---|
+| One shard per region | Big cities overload their shard |
+| In-memory time buckets of active drivers, replaced every 30 s | Constant allocating and freeing |
+| One sorted set per cell, scored by last report time | Chosen: silent drivers are trimmed by score and memory is reused |
+
+```text
+ZADD drivers:<cell> <now> <driver>                    # each report refreshes the score
+ZREMRANGEBYSCORE drivers:<cell> -inf <now - 30s>      # drop the silent ones
+HSET driver:<id> cell <cell>                          # which cell is current?
+```
+
+(Key names are illustrative.) The hash covers an awkward case: a moving driver stays in the old cell's set until that entry ages out, so check the hash before offering a car.
+
+**Shared rides.** Riders match only if routes overlap, and the possible stop orders multiply with each rider. Requests are pooled for about 30 seconds, and until pickup a rider can still be *swapped* to a better route. The transferable idea: keep an assignment tentative until it becomes physical, which widens the matching window.
+
+**Map data on the phone.** Road segments from OpenStreetMap are grouped by S2 cell, serialised in DynamoDB and served through a CDN. The app downloads the cells around the user, builds the road graph itself and keeps cells in SQLite to avoid repeat downloads. Weeks of driver GPS traces reveal roads missing from the map. Wi-Fi signals help where tall buildings reflect GPS.
+
+> Source correction: the article says S2 is based on Geohash, and that Geohash level 5 is about a square kilometre. They are separate systems: S2 projects the sphere onto a cube and numbers cells along a Hilbert curve, while Geohash interleaves latitude and longitude bits. A 5-character Geohash is about 4.9 by 4.9 km (24 km²) at the equator, 6 characters about 0.7 km², and an S2 level 13 cell about 1.3 km² [R]. Check the cell size in the library before choosing a shard key. See sd-search-geo-bigdata.
+
+Compare Uber above: also cells as the shard key, but indexing every car with its planned route, not only free ones.
+
+## Apple AirTag: strangers' phones as the network
+
+Source: [newsletter summary, January 2025](https://newsletter.systemdesign.one/p/how-do-airtags-work) [S], free part only. Its author says it may differ from the real implementation.
+
+**Constraint**: a tag with a tiny processor and battery cannot afford GPS, Wi-Fi or a cellular radio. **Mechanism**: pairing creates an elliptic-curve key pair. The tag broadcasts only a public key over Bluetooth Low Energy, about every 2 seconds. A passing iPhone encrypts *its own* position and the time with that key and uploads the result. The owner's account holds the private key and decrypts.
+
+So the tag never knows its location, and the server stores reports it cannot read. Ultra Wideband is for precise finding at short range.
+
+**Transfer**: put the expensive work on devices that already pay for it, and use end-to-end encryption so that untrusted helpers are acceptable. **Does not transfer** without a huge installed base, because coverage *is* the product. A fixed broadcast key would let anyone follow the tag, so the real system rotates keys, and phones warn about unknown tags travelling with them [R]. Practice design: sd-interview, `location.md`.
+
 ## Airbnb: monolith to services to blocks
 
 Source: [The Human Side of Airbnb's Microservice Architecture, QCon Plus, page dated November 2021](https://www.infoq.com/presentations/airbnb-culture-soa/) [V].
@@ -122,6 +160,28 @@ Migration practice [V]: a small central team (about four engineers) built toolin
 > Source correction: one guide says the monolith was eliminated after the migration. The talk describes deprecation still in its third year. No primary confirmation of removal was found, so say "being retired as of 2021". The guide's 1.5 billion guests is a cumulative count.
 
 Also listed: [Building Services at Airbnb, part 4](https://medium.com/airbnb-engineering/building-services-at-airbnb-part-4-23c95e428064).
+
+## Airbnb: send the page head before the page is ready
+
+Source: [newsletter retelling, September 2023](https://newsletter.systemdesign.one/p/what-is-critical-rendering-path) [S] of Airbnb's 2023 post.
+
+**Problem**: the server built the complete HTML before sending any of it. The browser sat idle, and only then discovered the fonts, styles and scripts it had to fetch.
+
+**Change**: send the page in three pieces over one response.
+
+1. The `<head>`, at once. The browser starts downloading styles and scripts while the server is still working.
+2. The visible body, with a loading state where data is not ready.
+3. The data, last. Script in the page notices its arrival through a `MutationObserver` and puts it in the client's data store. This removes the extra request the loading state would have needed.
+
+**Result**: first contentful paint improved by about 100 ms on every page.
+
+**What it took**: page rendering split into three React parts in Node.js; response buffering switched off in nginx; Nagle's algorithm switched off in HAProxy. Any proxy or CDN that buffers undoes the gain silently, so test with the full production path and not only against the application server.
+
+**Watch** [R]: the status code and headers go out with the first piece. An error or redirect found later can no longer change them, so do authentication, redirects and not-found checks before the flush.
+
+**Does not help** when the whole page waits on one slow query and there is no useful head to send early.
+
+> Source correction: the title's "$84 million saved in costs" was neither saved nor a cost. It multiplies Airbnb's $8.4 billion revenue by a 2007 Amazon finding that 100 ms costs 1% of sales. The measured result is the 100 ms.
 
 ## Shopify: modular monolith and pods
 
@@ -165,6 +225,37 @@ Source: [Building Resilient Payment Systems, July 2022](https://shopify.engineer
 
 A timeout on a payment is an *unknown* result, not a failure. Retry with the same key or query status; never create a new charge.
 
+## Shopify: what is specific to flash sales
+
+A [2023 newsletter summary](https://newsletter.systemdesign.one/p/shopify-flash-sale) [S] presents most of the ten rules above as flash-sale tactics, at a stated 32 million requests a minute (533,000/s). It adds three things:
+
+- **Refuse early**: rate limits and load shedding at capacity, with back pressure so that accepted work still finishes.
+- **Fair queueing**: under overload, buyers who came first go first. Without it, aggressive retries win [R].
+- **Isolate data, share compute**: shop data is split over shards that fail separately, while stateless workers are shared by all shards. One shop's sale can then borrow the common fleet.
+
+> Source note: 32 million/min has no date or layer in the article. Beside this file's other figures (80,000/s in 2018; 8.2 million/s at the edge and 1.95 million/s at application servers in 2025) it says little until you know what was counted.
+
+## SeatGeek: virtual waiting room
+
+Source: [newsletter summary, December 2023](https://newsletter.systemdesign.one/p/virtual-waiting-room) [S], which cites an InfoQ talk. **Problem**: a concert goes on sale at a fixed second, and autoscaling reacts too slowly. **Action**: hold the crowd on a static page at the CDN and admit it at the rate the shop can take.
+
+```text
+before: CDN knows the zone is closed → static waiting page, no backend call
+join:   browser → WebSocket → Lambda → DynamoDB: visitor token + arrival time
+admit:  periodic "exchanger" swaps visitor tokens for access tokens, up to capacity
+notify: DynamoDB stream → Lambda → browser (access token) and → CDN cache (zone state)
+enter:  CDN checks the access token → sales pages
+```
+
+- **The gate runs at the edge.** When the zone is full, the CDN answers 429 from its own cache, so rejected visitors cost the backend nothing.
+- Each concert is its own zone with its own capacity.
+- The queue table is itself a hot spot. They split it over partitions and gather from all of them, which costs a read per partition to find who is next.
+- Old queues disappear through a TTL.
+
+> Source notes: (1) The "leaky bucket" described holds the access tokens of people inside and is full when the zone is full. That is a *concurrency* limit; tokens must expire, or people who walk away block the door. A leaky bucket in the usual sense limits the *rate*. Real designs want both [R]. (2) The article calls the CDN update a transactional outbox. Streaming a table's own changes is change data capture; it describes no separate outbox table.
+
+**Watch** [R]: first come, first served rewards scripts and fast networks. A common fix is a random position for everyone present at opening, then arrival order. Bind tokens to a session so they cannot be resold. **Does not transfer** to demand that is merely high: a queue for ordinary traffic is an outage with a nicer page. The booking design behind the gate is in sd-interview, `commerce-and-money.md`.
+
 ## McDonald's: event platform
 
 Sources: guide [S]; McDonald's posts of August 2022, [part 1](https://medium.com/mcdonalds-technical-blog/behind-the-scenes-mcdonalds-event-driven-architecture-51a6542c0d86) (refused loading) and [part 2](https://medium.com/mcdonalds-technical-blog/mcdonalds-event-driven-architecture-the-data-journey-and-how-it-works-4591d108821f); search excerpts used.
@@ -175,6 +266,15 @@ Sources: guide [S]; McDonald's posts of August 2022, [part 1](https://medium.com
 - **Event gateway**: outside producers call HTTP with authentication; the gateway publishes for them.
 - **Standby store**: if the broker is unavailable, events go to a database and are replayed later. A secondary source names DynamoDB.
 - Tools to fix bad events and run the clusters.
+
+- Events that fail schema validation go to a dead-letter topic, where a tool repairs them. Services cache the schemas ([newsletter, May 2024](https://newsletter.systemdesign.one/p/mcdonalds-architecture) [S]).
+
+**Home delivery** [S, same newsletter]: hexagonal services (domain logic inside, brokers and databases behind adapters), serverless functions and an event bus, with orders in Redis backed by a relational database. A long order is a *paused workflow*: after validation it stores a callback token in a key-value table; when the driver is near, another function looks the token up by order and resumes it. Nothing polls in between.
+
+- The headline is 20,000 orders/s under 100 ms. The article also gives about 64 million customers a day, which averages 741/s. At 20,000/s all of them would be served in 53 minutes, so read the figure as capacity.
+- It credits a FIFO queue with exactly-once processing. Such a queue removes duplicate *sends* within a window; the consumer can still run twice, so keep loyalty points idempotent [R].
+
+> Source note: the reference list also cites Taco Bell and FoodHub case studies, and the text does not say which step comes from whom. Do not quote the ordering flow as McDonald's own without checking. "The function waits" most likely means a workflow service waiting on a task token [R]; a plain function is billed while it waits and has a time limit.
 
 What to take: the platform is the contract (schema, SDK, gateway), not the broker. Two cautions. The standby path loses ordering, so consumers must tolerate old events arriving after new ones. And a write to the business database plus a publish is still two writes; use an outbox if they must agree (see sd-messaging-events). Autoscaling Kafka means moving partitions, which adds load just when load is high, so scale on a forecast.
 
@@ -194,6 +294,19 @@ Source: [High Scalability](http://highscalability.com/amazon-architecture) [V], 
 Calculated: at 100 calls per page, if each is slow 1% of the time and all are needed, 63% of pages meet a slow one. That is why such a design needs timeouts, fallbacks and optional page parts.
 
 **Does not transfer**: 100 services per page is a result of hundreds of services and teams. What transfers at any size is data with one owner behind an interface, and choosing consistency per operation. "Build it yourself" rested on gaps in products of that time; check whether they still exist.
+
+## PayPal: actors instead of a thousand small machines
+
+Source: [newsletter summary, December 2023](https://newsletter.systemdesign.one/p/actor-model) [S], based on PayPal's post about squbs, its framework on Akka.
+
+**Before**: services on more than 1,000 virtual machines. More network hops added latency, deployment and monitoring were slow, and CPUs sat mostly idle. **Change**: actors. Each owns private state and a mailbox, handles one message at a time and borrows a thread only while it has work, so a few threads (in proportion to cores) serve very many actors. Consistent hashing sends a customer to the same server, which keeps that state in memory and skips a cache or database call. Supervisors restart failed actors. **Result as reported**: a billion transactions a day on 8 virtual machines.
+
+> Source correction: read that as a billion *requests* to one application, not PayPal's payments. 1 billion a day is 11,574/s, or 1,447/s per machine: good, not magical. As I recall, PayPal's own post says "hits", and the company processed about 25 billion payments in all of 2023, some 68 million a day [R].
+
+- **What did the work**: threads that do not block while waiting. Async I/O or virtual threads give much of the same gain with less to learn [R].
+- **What it costs**: the article names the learning curve, race conditions and deadlocks. Also [R]: in-memory state is lost in a crash, because a restarted actor begins empty; adding a server moves customers; mailboxes grow without limit unless you add back pressure.
+- **Fits** many independent stateful things: sessions, carts, devices, game rooms. For stateless request handling, look first for the symptom: idle CPUs while all threads are busy.
+- Akka left its open-source licence in 2022; Apache Pekko is the open fork [R].
 
 ## Zerodha: small team, own servers
 
@@ -217,14 +330,49 @@ Check the shape before being impressed by the total: 7 million trades over a 6.2
 
 **When it does not transfer**: the company was profitable, had no outside investors, and its management stayed out of technical decisions. Self-hosting almost everything needs people who can repair it, and physical lines bring physical faults: road works in Mumbai sometimes cut them. Outages are mentioned but not described, so this is weak evidence about reliability.
 
+## Tinder: shards that follow the map
+
+Source: [newsletter retelling, March 2024](https://newsletter.systemdesign.one/p/tinder-architecture) [S] of Tinder's engineering posts. 1.6 billion swipes a day (18,500/s on average), 26 million matches a day, about 500 services.
+
+**Shard by place.** Equal grid squares would leave ocean shards empty and city shards overloaded. Tinder uses Google's S2 cells, numbered along a curve that keeps neighbours close, and stores people who are near each other in the same shard. A search within 160 km asks about three shards in parallel, then filters by preference.
+
+**Hot shards follow the sun.** People in one shard share a time zone, so whole shards peak together, at different hours from others. Several shards chosen at random therefore share each physical server, which evens out its day. A cache absorbs hot reads and rate limits hold back hot writes.
+
+**Moving a user is two writes**: add to the new place's index, remove from the old one. They are not atomic. Someone who switched city and switched straight back could end up listed in the wrong place, because the updates ran out of order. The fix is to send all changes for one user to the same Kafka partition, so they apply in order, with checkpoints to resume after a crash and a periodic job that repairs differences.
+
+**Swipes** go to a stream. Workers check each like against a cache of earlier likes and announce a match over WebSocket. Rejected profiles go to object storage for later analysis, since nobody waits for them.
+
+**Transfer**: random placement of many small shards works wherever load peaks by region. Ordering by key fixes races for one entity and not between two entities. Compare Uber dispatch above, which also shards by map cell but has positions that change every few seconds.
+
+> Source note: closeness on the curve implies closeness on the map, but not the reverse. Two neighbours can be far apart in cell number, so a search must ask for the covering cells and never scan one number range.
+
 ## Integration platforms (API of APIs)
 
-Zapier and IFTTT let users connect services: a *trigger* in one app starts *actions* in others. The guide has only a diagram, credited to a paper comparing the two; the design notes here are [R].
+Zapier and IFTTT let users connect services: a *trigger* in one app starts *actions* in others. The guide has only a diagram, credited to a paper comparing the two; the general design notes here are [R].
 
 ```text
 trigger (webhook or poll) → dedupe by event ID → load workflow version → map fields
    → action 1 → action 2 → ...   each step: stored input and output, retry, rate limit
 ```
+
+**Zapier** as described in a [February 2024 newsletter](https://newsletter.systemdesign.one/p/zapier-architecture) [S]:
+
+| Part | Choice |
+|---|---|
+| Web and logic | Nginx, Python with Django |
+| Workflow definition | A rooted tree stored in MySQL. A step does not know its position; the engine decides what runs next |
+| Execution | Celery over RabbitMQ. The message carries only the task ID and the worker loads the data. Workers run on Kubernetes |
+| Scaling signal | CPU *and* number of ready messages. CPU alone misses workers that wait on partner APIs [R] |
+| Throttling | Counts of in-flight tasks in Redis |
+| Customer code | AWS Lambda |
+| Session data of a run | A separate MySQL used as a key-value store, with looser consistency |
+| History page | Result to S3, then an event to Kafka; an indexer fetches the object and fills Elasticsearch |
+
+- **Schedule spikes**: many tasks are set for the same moment. Zapier adds jitter and does not promise an exact start time. Decide this at launch, because users come to rely on punctuality [R].
+- The history path is a reusable shape: large body in object storage, pointer on the log, searchable copy built later.
+- A task ID in the queue keeps messages small and data fresh. The row must be committed, and visible on the database that the worker reads, before the message arrives [R].
+
+General design notes:
 
 - **Triggers**: prefer webhooks. Polling cost is accounts x frequency: 1 million accounts every 5 minutes = 3,333 calls/s, mostly empty.
 - **Connector contract**: auth scheme, trigger, action, field schema, rate limits, versions. The connector catalogue is the product.
@@ -239,7 +387,7 @@ Titles only unless noted.
 
 | Company | Link | Why look |
 |---|---|---|
-| Tinder | [API gateway](https://medium.com/tinder/how-we-built-the-tinder-api-gateway-831c6ca5ceca), [testing platform](https://medium.com/tinder-engineering/phoenix-tinders-testing-platform-part-iii-520728b9537) | Gateway and experiments |
+| Tinder | [API gateway](https://medium.com/tinder/how-we-built-the-tinder-api-gateway-831c6ca5ceca), [testing platform](https://medium.com/tinder-engineering/phoenix-tinders-testing-platform-part-iii-520728b9537) | Gateway and experiments; see also the Tinder section above |
 | Walmart | [transaction history](https://medium.com/walmartlabs/member-transaction-history-architecture-8b6e34b87c21) | Read model over orders |
 | Agoda | [PriceAggregator](https://medium.com/agoda-engineering/priceaggregator-an-intelligent-system-for-hotel-price-fetching-part-3-52acfc705081) | Calling rate-limited suppliers |
 | Grubhub | [cloud infrastructure](https://bytes.grubhub.com/cloud-infrastructure-at-grubhub-94db998a898a) | - |

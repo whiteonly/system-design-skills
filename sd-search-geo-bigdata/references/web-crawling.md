@@ -43,6 +43,7 @@ Keep the frontier mostly on disk (RocksDB or a log per queue) with heads in memo
 - RFC 9309 (2022) standardises robots.txt. Cache up to 24 hours. A 4xx for the file means crawl allowed; 5xx means assume disallowed.
 - `Crawl-delay` is non-standard; Google ignores it, but honouring it is courteous.
 - Rate-limit by IP as well as host: thousands of small sites share a server.
+- Sitemaps find pages that no known page links to, so seed from them as well as from links.
 
 ### Fetching
 

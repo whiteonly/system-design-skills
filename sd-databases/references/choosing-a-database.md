@@ -35,6 +35,14 @@ Recurring difficulties at scale, and where each lands: data volume (engine, rete
 
 Document databases repeat the hierarchical trade-off, and graph databases repeat the network one with a declarative language on top. That history predicts where each will hurt.
 
+A newer survey ([September 2026](https://newsletter.systemdesign.one/p/types-of-databases-and-when-to-use-them), free part only) counts sixteen types by adding geospatial, vector, search, in-memory, distributed SQL, embedded, columnar, lakehouse, object storage and ledger. Those labels mix three different things, so ask which one is meant:
+
+- **A data model**: the rows of the table above.
+- **An index or access method**: geospatial, vector and text search. Often an extension of a store you already run.
+- **An architecture or guarantee**: in-memory, embedded, distributed SQL, columnar and lakehouse say where and how the data is kept; ledger says that history cannot be rewritten. Most can carry several models.
+
+> Source corrections: the survey says that in a graph database depth stops mattering. Following one edge is cheap, but the number of edges followed still multiplies with each hop: at 100 neighbours per node, three hops touch up to a million. It also warns that adding a column can lock a large table during the change; for a nullable column, or one with a constant default, current PostgreSQL and MySQL only change metadata, and the danger is the [lock queue](connections-migrations.md#schema-changes-without-downtime).
+
 > Source correction: a [2015 history of SQL and NoSQL](https://blog.grio.com/2015/11/sql-nosql-a-brief-history.html) says wide-column stores keep each column in its own file. That describes a columnar warehouse. Cassandra, HBase and Bigtable store rows sorted by key, separated at most by column *family*; see [wide-column.md](wide-column.md).
 
 ## SQL vs NoSQL

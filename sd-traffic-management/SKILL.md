@@ -123,6 +123,7 @@ When the user wants more than the files hold:
 ## Common mistakes
 
 - Balancing gRPC with an L4 balancer or a Kubernetes ClusterIP, then adding pods that receive nothing.
+- Using server weights to even out jobs of unequal cost. Weights describe machines; long jobs belong in a queue.
 - Health checks that test the shared database, so one blip removes the whole fleet.
 - Exiting on SIGTERM at once. The balancer still sends traffic for seconds.
 - Backend keepalive timeout shorter than the balancer's idle timeout, which gives rare, "random" 502s.

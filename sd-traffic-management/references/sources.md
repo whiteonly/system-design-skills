@@ -1,6 +1,6 @@
-# Sources (89 links)
+# Sources (95 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -162,3 +162,20 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [www.myshop.com](http://www.myshop.com/)
 - [www.myshop.cdn.com](http://www.myshop.cdn.com/)
 - [www.myshop.lb.com](http://www.myshop.lb.com/)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [How Facebook Was Able to Support a Billion Users via Software Load Balancer](https://newsletter.systemdesign.one/p/facebook-load-balancer) (public part only)
+
+### System design fundamentals
+
+- [API Gateway vs Load Balancer vs Reverse Proxy](https://newsletter.systemdesign.one/p/api-gateway-load-balancer-reverse-proxy)
+- [How CDN Works](https://newsletter.systemdesign.one/p/how-does-cdn-work) (public part only)
+- [How Load Balancing Algorithms Work](https://newsletter.systemdesign.one/p/load-balancing-algorithms)
+- [How Nginx Was Able to Support 1 Million Concurrent Connections on a Single Server](https://newsletter.systemdesign.one/p/how-does-nginx-work)
+- [Forward proxy vs Reverse proxy](https://newsletter.systemdesign.one/p/forward-proxy-vs-reverse-proxy)

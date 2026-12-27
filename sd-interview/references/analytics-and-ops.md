@@ -140,7 +140,7 @@ metering -> log -> rating -> invoice
 - *Reconcile.* Agents compare desired with actual state and correct the difference, so a lost message only delays.
 - *Placement.* Filter hosts that fit, score (pack tightly, spread one customer over racks), then reserve by compare-and-set on the host's version. Optimistic schedulers run in parallel and retry conflicts. Avoid stranded capacity: a host with free CPU and no memory.
 - *Isolation.* Hardware virtualisation, a virtual network per customer by encapsulation, dedicated I/O cards, limits on CPU, disk and network against noisy neighbours.
-- *Cells.* Split a region's service into independent copies, each serving a subset of accounts. A bad deployment or poison request then hits one cell. Deploy cell by cell, zone by zone, region by region.
+- *Cells.* Split a region's service into independent copies, each serving a subset of accounts. A bad deployment or poison request then hits one cell. Deploy cell by cell, zone by zone, region by region. Sizing, routing and tenant moves: `sd-architecture-microservices`, `cells.md`.
 - *Identity.* Every call is signed; policies are evaluated locally from cached copies; explicit deny wins.
 - *Billing.* Usage records carry an ID, are delivered at least once, and are deduplicated before rating. Late records go to the next invoice.
 

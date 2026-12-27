@@ -82,7 +82,7 @@ Random shedding breaks everything a bit. Use a small number of priority classes,
 - Be consistent within a journey. One page of 20 calls, each shed 10% at random, completes `0.9²⁰` = 12% of the time. Decide by user or session hash so that some users get everything and others are told to wait.
 - Do not let services raise their own class, or in a month everything is critical. WeChat's DAGOR paper combines business and per-user priority and pushes the admission level back to callers.
 
-[Stripe's description](https://stripe.com/blog/rate-limiters) is a useful template: two limiters per user (request rate, concurrent requests) plus two shedders (reserve a share of the fleet for critical methods; drop by priority when workers saturate, test traffic first).
+[Stripe's description](https://stripe.com/blog/rate-limiters) is a useful template: two limiters per user (request rate, concurrent requests) plus two shedders (reserve a share of the fleet for critical methods; drop by priority when workers saturate, test traffic first). A [2023 summary](https://newsletter.systemdesign.one/p/rate-limiter) puts the reserve at 20% and orders the four from first to last line of defence, with shed traffic let back in after a delay. Implement the reserve as a cap on the *others*: non-critical calls may use at most 80% of workers, and get a 503 beyond that. Then critical calls do not wait for non-critical work to finish.
 
 ### Rejecting must be cheap
 

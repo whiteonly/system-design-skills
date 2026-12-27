@@ -85,6 +85,18 @@ tc qdisc add dev eth0 root netem delay 400ms 50ms loss 1%
 
 Request-level injection (mark a request at the edge, act on the mark in the service) gives the finest scope: only a test user is hurt. It needs context propagation throughout.
 
+### Case: Netflix Chaos Monkey
+
+[Netflix, as retold in 2024](https://newsletter.systemdesign.one/p/chaos-engineering). After the move from a monolith to microservices, weak components showed up only when they had already hurt users. So they began to break things on purpose, in office hours, in production.
+- *Injector*: Chaos Monkey asks the continuous delivery platform which servers exist and terminates some through the same platform. Reusing the deploy system gives you an inventory, permissions and a record without a second agent.
+- *The loop ends in automation*: hypothesis, small test, measured impact, then an **automated** repair, and the same test again to prove the repair works. A finding closed with a runbook page is only half closed.
+- *Safety*: change one variable at a time, keep a worst-case plan, and hold the rollback behind a feature flag.
+- *Other uses*: checking that backups restore, and learning capacity limits from how the system reacts to extra traffic.
+
+It does not transfer to a service with one instance or no automatic replacement: there the result is known in advance.
+
+Source correction: the article gives 99.9% as the availability achieved and also "a few minutes" of downtime a year. These do not agree. 99.9% allows 8.77 h a year; about five minutes a year is 99.999%. Quote neither as Netflix's figure.
+
 ### Case: LinkedIn Waterbear
 
 [LinkedIn, 2017](https://engineering.linkedin.com/blog/2017/11/resilience-engineering-at-linkedin-with-project-waterbear), over 500 million members, a home page that depended on more than 550 endpoints.

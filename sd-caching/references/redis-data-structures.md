@@ -63,6 +63,25 @@ Small collections use the compact encoding until they pass a threshold: hash 512
 | Approximate membership | Bloom filter | About 1 false positive in a million costs 29 bits per ID |
 | Dedup, idempotency | `SET req:id 1 NX EX 86400` | Eviction or failover forgets it: back it with a unique constraint |
 
+### Recipe: protecting a database from expensive queries
+
+[A 2024 walkthrough](https://newsletter.systemdesign.one/p/redis-use-cases) chains several of these uses into one admission path, which is more useful than any of them alone:
+
+```
+request -> cache by query hash -> hit: answer
+                               -> miss: XADD to a stream -> worker takes a permit
+                                          got it: run query, fill cache, XACK
+                                          none left: requeue with a growing delay
+```
+
+It suits reports and dashboards, where the caller can poll or be notified; an interactive read should fail fast instead. What to add before building it:
+- **A plain lock permits one holder.** To allow N queries, use a semaphore: a sorted set of holder ids scored by expiry, trimmed, counted and added to in one script.
+- **Streams have no delayed delivery.** Keep postponed jobs in a sorted set scored by due time and move the due ones back with a script. Cap the attempts.
+- **Collapse equal queries.** Identical misses queue identical jobs; `SET job:<hash> 1 NX EX 60` before the `XADD` stops that.
+- **A query hash hides what it depends on.** No row change can find that key, so rely on a short TTL or tags (`invalidation-ttl.md`). Hash the normalised query, its parameters **and** the tenant or permission scope; otherwise one customer is shown another's result.
+
+> Source correction: the walkthrough says a single thread means no locks are needed. That holds for one command or script. A `GET`, a decision in your code and a `SET` still race with other clients. Its limiter, a hash of counters counted down and then reset, also needs an expiry per field (`HEXPIRE`) or a scheduled reset; one key per window is simpler.
+
 Atomic fixed-window limiter:
 ```lua
 local n = redis.call('INCR', KEYS[1])

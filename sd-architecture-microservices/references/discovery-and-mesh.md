@@ -1,12 +1,24 @@
 # Service discovery, sidecars and service mesh
 
-Contents: discovery problem · client vs server side · registry · registration · health checks · DNS and Kubernetes · staleness and graceful shutdown · sidecar and ambassador · mesh planes · sidecar vs ambient · do you need one · configuration · failure modes · monitoring · product status.
+Contents: discovery problem · ways to do it · client vs server side · registry · registration · health checks · DNS and Kubernetes · staleness and graceful shutdown · sidecar and ambassador · mesh planes · sidecar vs ambient · do you need one · configuration · failure modes · monitoring · product status.
 
 ## Service discovery
 
 Instances come and go with autoscaling, deploys and failures, so callers need a live mapping from a name to healthy addresses. Three parts: **registration** (who is there), **health** (who is usable), **resolution** (how callers learn).
 
 Source corrections: a source describes a "Service Discovery Protocol" as a single networking standard. There is no such one standard; the term covers a family (DNS-SD/mDNS, SSDP and vendor protocols), and most backend systems use a registry or DNS. It also lists Apache Thrift as a discovery tool; Thrift is an RPC and serialization framework. etcd and ZooKeeper are coordination stores on which discovery can be built, while Consul and Eureka are discovery products.
+
+### Ways to do it, simplest first
+
+| Way | Good until | Breaks because |
+|---|---|---|
+| Address in code | Never beyond a prototype | Moving an instance needs a release of every caller |
+| Address in config, pushed by a tool | A handful of stable hosts | No health information; each change touches every caller |
+| DNS name | Instances change slowly, or the platform manages the records | Caches; no load data; a crude interface for updates |
+| Load balancer per service | Tens of services | Extra hop; one more component to run for each service |
+| Registry, or the platform's equivalent | Large, fast-changing fleets | A critical dependency that must be replicated and cached |
+
+Source correction: a widely used [explanation (2023)](https://systemdesign.one/what-is-service-discovery/) tells readers to use neither DNS nor load balancers for discovery, and says DNS handles only static instances. That is too strict, and later in the same text server-side discovery through a balancer is called the usual production choice. Kubernetes uses exactly these two: a DNS name that points to a *stable* virtual address, with the changing instances kept behind it. DNS is weak only when its records list the instances themselves.
 
 ### Client-side vs server-side
 
@@ -30,7 +42,19 @@ During a partition the registry must choose:
 
 For discovery, stale is usually better than nothing, since callers retry another instance. Whatever the registry, **clients must cache the last known list and keep using it when the registry is down**. ZooKeeper-style ephemeral nodes also carry a danger: a session-expiry storm deregisters healthy instances en masse. Protection: refuse to act when too large a fraction disappears at once (Eureka's self-preservation, Envoy's panic threshold, default 50% healthy).
 
+**A third design** drops the central registry: members spread the list by gossip and store it as a conflict-free set (CRDT), so concurrent joins and leaves merge without a leader ([overview](https://systemdesign.one/what-is-service-discovery/)). No quorum can be lost, but every member may briefly hold a different list, and removal needs care because a late message can bring back a dead entry. It suits peer clusters such as cache rings, less so general service lookup.
+
+Consul mixes both: servers keep the catalogue with Raft, while agents learn about failed members through gossip, so membership checks stay cheap in large clusters. ZooKeeper's znodes are not all ephemeral, as the overview suggests; the instance entries are created that way on purpose, so that they vanish with the session.
+
 ### Registration
+
+**If you design a registry API** (a common interview task), four points decide whether it works:
+- The key is service **and instance**: `PUT /services/pricing/instances/pricing-7f9c`. With only the service in the path, a second instance overwrites the first.
+- Registration is a **lease** with a TTL. A heartbeat renews it; missing heartbeats delete it. Clean deregistration is just faster.
+- Readers **watch** (long poll or stream from a version number) instead of polling everything, and reload in full if they fall too far behind.
+- Answers carry a version and may be cached. Send one clear rule: `no-cache` together with `max-age=300`, as in the overview's example, contradict each other, and five minutes is far too long for addresses.
+
+Load: 10,000 instances with a 30 s heartbeat = 333 renewals/s, all day, for information that almost never changes. Avoid a replicated disk write for each: keep renewals in memory, or, as Consul does, run the checks on a local agent and report mainly changes.
 
 - **Self-registration**: instance registers, renews a lease, deregisters on shutdown. Simple, but a library in each service, and crash cleanup depends on TTL.
 - **Third-party**: platform watches instances and updates the registry. Kubernetes does this: kubelet reports readiness, a controller writes EndpointSlices. Preferred.
@@ -104,6 +128,19 @@ spec:
   - name: app
     image: registry.internal/app:42
 ```
+
+**What sidecars are used for** ([overview, 2025](https://newsletter.systemdesign.one/p/sidecar-pattern)). A sidecar can also be a second process on the same server; a container is not required, which makes the pattern useful for a legacy monolith.
+
+| Job | Typical | How the app talks to it | Watch for |
+|---|---|---|---|
+| Traffic proxy | Envoy | Outbound calls go to localhost; inbound TLS ends in the proxy | Added delay on both sides of each call; double retries |
+| HTTPS for an app that has none | Envoy, nginx | App listens on `127.0.0.1` only | If the app also listens on the pod address, the proxy can be bypassed |
+| Logs and metrics | Fluentd | File on a shared volume, or a local port | Log volume fills; usually better as a node agent (below) |
+| Secrets | Vault Agent | File on a memory-backed volume | App must reread after rotation |
+
+On secrets the overview also names environment variables. A sidecar cannot change the environment of a process that already runs, so rotation needs a file (or a local API) and a reload in the app.
+
+**Costs to plan for**: a broken sidecar makes a healthy app look broken, so give it its own probe, metrics and alert. Decide per job whether the app should go on without it: logging yes, mTLS proxy no. Its version is part of your release matrix: an update means restarting all pods that carry it. Avoid the pattern where memory is tight or the two need very frequent small exchanges.
 
 Prefer a library over a sidecar if you have one language and need little; prefer a node agent (DaemonSet) for logs.
 

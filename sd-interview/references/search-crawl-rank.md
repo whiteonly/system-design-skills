@@ -8,7 +8,7 @@ Contents: [Crawler](#design-a-web-crawler) · [Search engine](#design-a-search-e
 
 **Scope.** From seed URLs, fetch pages, extract links, store content for indexing, refresh on a schedule. Quality: polite to hosts, robust to traps, resumable, extensible by content type. Out: ranking.
 
-**Estimates.** 1 billion pages refreshed about weekly, 4 billion fetches a month: 1,540/s (use 1,600). At 500 KB a page: 800 MB/s = 6.4 Gbps in, 2 PB a month raw; about 400-500 TB with 4-5x compression. Frontier: 1 billion URLs x 100 B = 100 GB. Seen-set for 10 billion URLs in a Bloom filter at 1% error: 12 GB. With 1 s per fetch, only 1,600 connections are open at once, so the machines are few. **Politeness is the limit**: at one request per second per host, a site with 10M pages takes 116 days, and you need 1,600+ different hosts ready at all times.
+**Estimates.** 1 billion pages refreshed about weekly, 4 billion fetches a month: 1,540/s (use 1,600). At 500 KB a page: 800 MB/s = 6.4 Gbps in, 2 PB a month raw; about 400-500 TB with 4-5x compression. Frontier: 1 billion URLs x 100 B = 100 GB. Seen-set for 10 billion URLs in a Bloom filter at 1% error: 12 GB. What you keep changes the bill: 10 billion pages of 2 MB with all images and scripts is 20 PB ([2026 walk-through](https://newsletter.systemdesign.one/p/web-crawler-system-design)), so store cleaned HTML unless you need the rest. With 1 s per fetch, only 1,600 connections are open at once, so the machines are few. **Politeness is the limit**: at one request per second per host, a site with 10M pages takes 116 days, and you need 1,600+ different hosts ready at all times.
 
 **Data model.**
 
@@ -30,11 +30,20 @@ seeds -> URL frontier -> fetchers -> content store -> parsers -> link filter -> 
 
 **Deep dive 1: the frontier.** Two layers. *Front queues* rank by priority (site quality, change rate). *Back queues* hold one host each, and a heap orders the hosts by `next_allowed_at`. A worker pops the earliest host, takes one URL, fetches, and pushes the host back with now + max(crawl delay, 10 x last response time). Partition the frontier by hash of host, so one node enforces the politeness of a host with no coordination. Keep the heads in memory and the tails on disk.
 
+This is the Mercator layout. The [walk-through](https://newsletter.systemdesign.one/p/web-crawler-system-design) names what it lacks at web scale:
+
+- *Limits per host are not enough.* Thousands of small sites share one address at a hosting company. Limit by IP too, for example one fetch per 10 s per host and 5 a second per address. This breaks the neat "one node per host" partition: partition by address or registered domain, or give each node a share of the address's budget.
+- *Politeness must adapt.* 429 lowers the rate and waits; repeated 5xx means a long pause and lower priority; rising response time means slow down before errors appear. Feed latency and errors from fetchers back into the heap.
+- *Disk queues.* Random disk access in the frontier becomes the bottleneck; the paper on the IRLbot crawler describes batch algorithms for it.
+
 **Deep dive 2: duplicates.**
 
 - *Same URL*: normalise first (lower-case host, resolve dots, drop fragments and tracking parameters), then check the seen-set. A Bloom filter false positive skips a page, so confirm important ones in the store.
 - *Same content*: exact match with a hash of the cleaned text.
 - *Near duplicate*: SimHash gives 64 bits; pages within 3 bits are near-identical. To search, split into 4 blocks of 16 bits: two hashes within distance 3 must agree on at least one block, so 4 lookup tables suffice. MinHash estimates Jaccard similarity if you need a graded measure.
+- *Declared duplicates*: a page may name its preferred address with a canonical link. Follow it as a hint and verify that the content is similar, because it is often wrong and can be abused.
+
+The seen-set answers "is this link new?" and must not block the *refresh* of known pages. Refreshes come from the scheduler and skip the check, or no page would ever be fetched twice.
 
 > Source corrections: the sample batch job that "removes duplicates" keeps only URLs that appear exactly once, which throws away every URL seen twice. Emit each key once, whatever its count. The sample loop also compares a page signature before the page has been fetched. And switching to UDP is not an option for a crawler; HTTP/1.1 and HTTP/2 need TCP, and HTTP/3 (over QUIC on UDP) works only where the site offers it. The DMOZ directory suggested as a seed closed in 2017; use Common Crawl or sitemaps.
 
@@ -42,9 +51,11 @@ seeds -> URL frontier -> fetchers -> content store -> parsers -> link filter -> 
 
 **Deep dive 4: freshness.** Estimate the change rate from past fetches and revisit accordingly; use `ETag` and `If-Modified-Since` so unchanged pages cost little; read sitemaps. Pages that change on each visit are not worth chasing. Optimise expected freshness weighted by importance.
 
+**Coordinating the steps.** Fetch, parse, filter and store can call each other, react to each other's events, or be driven by an orchestrator. The walk-through chooses the orchestrator, for its view of the whole run, retries and scheduled recrawls. Be careful with the unit: a workflow record per URL at 1,600 a second is itself a big database. Let the `state` column and leases in `urls` track single pages, and orchestrate at the level of batches and recrawl waves.
+
 **Good behaviour.** Obey `robots.txt` (RFC 9309; cache up to 24 h), identify the agent with a contact page, honour `429` and `Retry-After`, back off on 5xx. Fetchers must refuse private address ranges, since a page can link to an internal service (check the address *after* DNS resolution).
 
-**Bottlenecks and failures.** DNS (own caching resolver; a lookup can take 100 ms+), worker crash (leases expire, so another worker retries), slow hosts (tight timeouts, size cap), pages rendered by scripts (a separate pool of headless browsers, 10-100x cost, only where needed). Watch: fetch rate, frontier size, distinct active hosts, error classes, duplicate ratio, age of important pages. **Follow-ups.** Focused crawling, several regions (fetch from near the host), images and video.
+**Bottlenecks and failures.** DNS (own caching resolver; a lookup can take 100 ms+), worker crash (leases expire, so another worker retries), slow hosts (tight timeouts, size cap), pages rendered by scripts (a separate pool of headless browsers, 10-100x cost, only where needed; cache shared scripts and styles across pages). Watch: fetch rate, frontier size, distinct active hosts, error classes, duplicate ratio, age of important pages. **Follow-ups.** Focused crawling, several regions (fetch from near the host), images and video.
 
 ## Design a search engine like Google
 

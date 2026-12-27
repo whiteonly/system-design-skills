@@ -69,6 +69,10 @@ If you do pre-generate: 56.8 billion 6-character keys x 6 B is 341 GB. Hand keys
 
 > Source corrections: one source gives that key store as 300 GB and then 390 GB; the product is 341 GB. Its claim that base62 encoding is "an approach" that may produce duplicates mixes two things: base62 is only a notation. Uniqueness depends on the number you encode.
 
+**If the interviewer wants one code per long URL.** Some versions of the problem ask that everybody who submits the same address gets the same code. Ask whether they mean it: it rules out per-owner analytics and deletion. If so, keep a second table `by_url(url_hash PK, code)`, partitioned by the hash of the normalised URL, because the main table is partitioned by code. Insert the link row first, then claim the hash with "insert if absent". If somebody else won, delete your row and return theirs. The [Bitly article](https://systemdesign.one/url-shortening-system-design/) (2022) proposes the same second store, but protects it with a Bloom filter and a distributed lock. The conditional write already decides the race, and a lock with a timeout can expire in the middle.
+
+> Source corrections to the article's comparison of generators. (1) It says SHA-256 collides more than MD5 because its output is longer. After cutting both to 7 characters the chance is the same: it depends only on the bits you keep. (2) It says Snowflake IDs collide more because bits overlap. With unique worker IDs they do not collide; the real objections are 11 characters and a visible timestamp. (3) It rejects random codes because checking is expensive. At its own scale, 100M links a day for 5 years, 5% of the 7-character space is used, so about 1 insert in 20 needs a second try at the very end. (4) It says most NoSQL stores lack put-if-absent; DynamoDB, which it recommends, has conditional writes.
+
 **Deep dive 2: which redirect code.**
 
 | Code | Browser caches | Use when |
@@ -77,9 +81,13 @@ If you do pre-generate: 56.8 billion 6-character keys x 6 B is 341 GB. Hand keys
 | 302 or 307 | Not by default | You count clicks or allow the target to change |
 | 302 plus `Cache-Control: private, max-age=60` | Briefly | A compromise for very hot links |
 
-301 looks cheaper but gives up click counts and the ability to disable a malicious link.
+301 looks cheaper but gives up click counts and the ability to disable a malicious link. 307 differs from 302 in that the browser must repeat the original method and body, which matters only for links that receive a `POST`.
 
-**Deep dive 3: hot links.** One link in an advert can get 500k requests/s, all on one key. Serve from the edge with a 30-60 s TTL; in the service keep a small in-process cache with request coalescing, so each server asks the shared cache once per TTL. Cache "not found" too, briefly, because scanners probe random codes. A Bloom filter of valid codes (12B x 9.6 bits = 14 GB) is an option, but negative caching is usually enough.
+> Source correction: the [article](https://systemdesign.one/url-shortening-system-design/) picks 301 with `Cache-Control: public` "to prevent caching on the client". `public` *allows* shared caches; browsers cache too. To cache at the edge but not in the browser, send `max-age=0, s-maxage=60`, and then count clicks from edge logs, because your servers no longer see them all.
+
+**Deep dive 3: hot links.** One link in an advert can get 500k requests/s, all on one key. Serve from the edge with a 30-60 s TTL; in the service keep a small in-process cache with request coalescing, so each server asks the shared cache once per TTL. Cache "not found" too, briefly, because scanners probe random codes. A Bloom filter of valid codes (12B x 9.6 bits = 14 GB) is an option, but negative caching is usually enough. If you do put a filter in front, add a new code to it *before* you return the link: a lagging filter answers 404 for a valid one.
+
+The opposite pattern matters as much: if most links are opened once, caching each on first use fills the cache with items never asked for again. Admit a code only on its second request inside a window, remembered in a small Bloom filter that is replaced every few hours ([same article](https://systemdesign.one/url-shortening-system-design/)). The first repeat costs one more store read.
 
 **Deep dive 4: click analytics.** Do not update a counter in the link row on each redirect; that turns a read path into a hot write. Emit an event to a log asynchronously, aggregate per minute, and write totals. Losing a few events when a server dies is acceptable for marketing counts, not for billing.
 
@@ -118,6 +126,8 @@ INDEX (expires_at) WHERE expires_at IS NOT NULL
 
 Text goes to object storage; metadata to SQL. Pastes under about 8 KB can sit inline in the row, which saves a round trip. Then object storage only holds the large tail.
 
+**Private pastes.** Add `visibility` and `permissions(paste_id, user_id)` for named readers, and `password_hash` for a shared password, as the [Pastebin article](https://systemdesign.one/system-design-pastebin/) (2022) does. Use a slow salted hash (Argon2id, scrypt or bcrypt) and limit attempts. Private content must never be cached at the edge under its public path.
+
 **API.** `POST /v1/pastes {content, syntax?, expires_in?}` returns 201 with the code and a one-time delete token. `GET /v1/pastes/{code}` returns metadata and content; `GET /raw/{code}` returns plain text.
 
 **High-level design.** Write: validate, store the object, *then* insert the row. If the insert fails, an orphan object remains and a sweeper removes it. The reverse order leaves a link to nothing. Read: edge cache, then app cache, then row, then object. Pastes are immutable, so they cache perfectly; the only invalidation is deletion.
@@ -127,7 +137,12 @@ Text goes to object storage; metadata to SQL. Pastes under about 8 KB can sit in
 - *Code generation.* The classic answer hashes IP plus timestamp with MD5 and keeps 7 base62 characters. It works, because uniqueness comes from the constraint, but it adds nothing over 7 characters from a cryptographic random source, and it ties a public code to an address and time.
 - *Expiry.* Reject on read once expired. Delete in small batches ordered by the partial index, so there are no table scans or long locks. Object-store lifecycle rules catch leftovers.
 - *View counts.* Aggregate access logs with a daily batch job (group by month and code). A stream processor is unnecessary at 39 reads/s.
+- *Large pastes.* Let the client upload straight to object storage with a presigned URL, then run checks from a queue: is it text, size, secrets, banned content. Keep the row in `PENDING` and readable only by its author until they pass. For small pastes this is slower than one request, so use it above a few hundred KB.
+- *Share identical content?* A content hash can point many pastes to one object. It then needs a reference count, or one user's deletion or expiry breaks another's paste. The article concludes that separate copies are cheaper than that complexity; at 457 GB in three years we agree.
+- *Expiry by the store.* With metadata in DynamoDB, its time-to-live feature deletes the row and the change stream triggers a function that deletes the object. Deletion may come days late, so the check on read stays. If you edit pastes, serve them with an `ETag` and answer `304`.
 - *Safety.* Serve raw content as `text/plain` with `X-Content-Type-Options: nosniff` from a separate domain, or pasted HTML can attack your users. Scan for leaked credentials and malware. Rate-limit anonymous writes.
+
+> Source corrections: the article forms the upload address by appending the paste ID to a presigned URL. The signature covers the object key, so that request is refused; choose the key first, then sign. It also uses CRC32 for integrity, which finds accidental damage only; use SHA-256 if somebody might tamper. Compress *before* encrypting, as it says: encrypted bytes do not compress.
 
 **Bottlenecks.** A viral paste (edge cache solves it); abuse volume; object-store latency on the first read. **Follow-ups.** Private pastes, burn-after-reading (atomic delete on first read, and beware link previews that consume it), end-to-end encryption with the key in the URL fragment, editing with versions.
 

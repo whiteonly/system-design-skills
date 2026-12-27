@@ -11,6 +11,8 @@ A CDN is a fleet of reverse proxies placed near users, run by someone else. Four
 3. **Origin offload**: fewer requests and less egress.
 4. **Absorbing attacks and spikes**: more network capacity than your origin, plus WAF and bot rules.
 
+Where the delay comes from: distance is paid once per round trip, and a first HTTPS visit needs about three before any content arrives (TCP, TLS 1.3, request). With a 150 ms round trip to the origin that is 450 ms; with 20 ms to an edge that has the file, 60 ms. A [CDN introduction](https://newsletter.systemdesign.one/p/how-does-cdn-work) (2026) quotes 300 ms and more to the first byte for users far from a single origin, which would be two such trips. A faster server cannot remove any of it.
+
 If your users are all within 20 ms of the origin, gains 1 and 2 are small. If the audience is in a country where the CDN has no sites, it can be slower than going direct. Some networks and countries block shared CDN addresses: measure from the user's network before committing.
 
 ## Request path

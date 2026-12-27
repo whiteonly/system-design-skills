@@ -33,6 +33,8 @@ When the user asks for a mock, Claude plays the interviewer. Agree four things f
 | Payment gateway | The card network times out and you do not know the result |
 | Rate limiter | The counter store is unreachable |
 | Top-K | The product wants exact counts for billing too |
+| ChatGPT | Half of the accelerators disappear at peak |
+| Photo feed app (mobile round) | The app is killed in the middle of an upload, and reopened offline |
 
 ## Scoring rubric
 
@@ -73,6 +75,30 @@ Be honest about a weak round. Vague praise wastes the user's preparation time. J
 | Freezes on unknown domains | Do the I-list questions outside your field (games, booking, email) |
 | Overbuilds | Redo a design with a budget of five boxes |
 
+## Concept drill: microservices questions
+
+Short concept questions come before, inside or instead of a design. Practise in 90 seconds: definition, what it costs, one failure, when you would not use it. The questions follow [a list of 13](https://newsletter.systemdesign.one/p/microservices-interview-questions) (2026); the answers here are compressed, and the owning skill has the depth. A strong answer to most of them includes the cost, which is what the list's "common mistakes" mostly come down to.
+
+| Question | The point that must be in the answer | Follow-up to expect |
+|---|---|---|
+| What do microservices solve, and what do they create? | They solve coordination between teams; they create network failure and split data | Where is the boundary? By business capability. Two services that always deploy together are one |
+| Gateway or load balancer? | A balancer spreads load over copies; a gateway decides which service, after checking identity and limits | The gateway is the bottleneck: keep it stateless, move joining of responses to a BFF, split by domain |
+| Client-side or server-side discovery? | One hop fewer and smarter choice, against a library in each language | On Kubernetes: the platform does it, by a stable service name |
+| Orders needs data owned by Customers | Call the API (fresh, coupled at run time) or keep a copy from events (fast, slightly stale). Never read the other tables | How is the event never lost? Transactional outbox |
+| Order across stock, card and delivery | Saga: local commits with compensations; others can see the states in between, so show "pending" | The refund fails: retry idempotently from stored state, then alert a person |
+| Payment slows down; what happens to orders? | Waiting threads pile up and orders fails too. Timeout, breaker, fallback | Threshold: a failure *rate* over a window, with a minimum number of calls |
+| Five engineers, new product | One deployable with clean modules | At 60 engineers: extract the most painful module, shift traffic gradually, repeat |
+| When a service mesh? | Many services in several languages; it costs latency, memory and harder debugging | Gateway is for traffic from outside, mesh for traffic inside |
+| Checkout is slow over ten services | Start with a trace, then metrics, then logs by trace ID | Tracing everything is too costly: keep all errors and slow requests, sample the rest |
+| SOA or microservices? | Shared large services with logic in a bus, against small ones that own their data | Is a gateway a new bus? Yes, once business rules move in |
+| How to split a shop? | Bounded contexts: where a word such as "customer" changes meaning | Shared customer data: one owner publishes, others keep the fields they need |
+| Rate limit on ten gateways | Shared counters, or the real limit is ten times higher; 429 with `Retry-After` | Counter store down: open for most traffic with local limits, closed for login |
+| REST API for orders | Nouns, correct methods and status codes, pagination | Retried `POST`: idempotency key stored with the result |
+
+> Two refinements. In the saga, put the step that is hardest to undo last among those that can fail: *authorise* the card, book delivery, then *capture*. A refund is visible to the customer and may cost a fee, while an unused authorisation simply lapses. And a shared database is common in service-oriented systems but does not define them; name the bus and the ownership of logic first.
+
+Depth: `sd-architecture-microservices`, `sd-reliability`, `sd-traffic-management`, `sd-observability`.
+
 ## Study plan by time available
 
 Nobody needs every topic. Breadth first, then depth where the target role points.
@@ -101,11 +127,11 @@ Adjust for experience: with under two years, weigh fundamentals and one-node des
 
 ## Resources by purpose
 
-**Books.** *Designing Data-Intensive Applications* (Kleppmann) for the reasoning behind stores, replication and streams; read this if you read one. *System Design Interview* volumes 1 and 2 (Xu; Xu and Lam) for worked interview answers. *Building Microservices* (Newman) for service boundaries. *Big Data* (Marz and Warren) for the lambda architecture, now partly historical. *Real-Time Analytics* (Ellis) for streaming measures. *Head First Design Patterns* for object-oriented rounds. *Trustworthy Online Controlled Experiments* (Kohavi, Tang, Xu) for experiment platforms.
+**Books.** *Designing Data-Intensive Applications* (Kleppmann) for the reasoning behind stores, replication and streams; read this if you read one. *System Design Interview* volumes 1 and 2 (Xu; Xu and Lam) for worked interview answers. *Building Microservices* (Newman) for service boundaries. *Big Data* (Marz and Warren) for the lambda architecture, now partly historical. *Real-Time Analytics* (Ellis) for streaming measures. *Head First Design Patterns* for object-oriented rounds. *Trustworthy Online Controlled Experiments* (Kohavi, Tang, Xu) for experiment platforms. A [short reading list](https://systemdesign.one/software-engineer-interview-learning-resources/) (2023) covers the rest of the loop. From it, for gaps that the books above leave: *Understanding Distributed Systems* (Vitillo) as a gentler start than Kleppmann; *Java Concurrency in Practice* (Goetz) or *Concurrency in Go* (Cox-Buday) if a concurrency round is likely; Google's *Site Reliability Engineering* and its *Workbook* for operations roles; *Elements of Programming Interviews* (Aziz and others) for coding; *Never Split the Difference* (Voss) for the salary talk. It only names titles, so the matching of book to gap is ours.
 
 **Courses and video.** Kleppmann's [distributed systems lectures](https://www.youtube.com/watch?v=UEAMfLPZZhE&list=PLeKd45zvjcDFUEv_ohr_HdUFe97RItdiB), Grokking the System Design Interview, InterviewReady, the [Harvard scalability lecture](https://www.youtube.com/watch?v=-W9F__D3oY4).
 
-**Practice partners.** Peer or paid mock platforms (Pramp, interviewing.io, Meetapro). Check that they still operate and what they cost. Plan 45-60 minutes for each direction, and practise drawing in the tool that the real round will use. For coding rounds: LeetCode, NeetCode, *Cracking the Coding Interview*. For behavioural rounds: the STAR structure (situation, task, action, result) and the Tech Interview Handbook.
+**Practice partners.** Peer or paid mock platforms (Pramp, interviewing.io, Meetapro). Check that they still operate and what they cost. Plan 45-60 minutes for each direction, and practise drawing in the tool that the real round will use. For coding rounds: LeetCode, NeetCode, *Cracking the Coding Interview*. For behavioural rounds: the STAR structure (situation, task, action, result) and story bank in `behavioral-and-resume.md`, and the Tech Interview Handbook.
 
 **On the job.** The strongest preparation is to write a design document for real work, take part in reviews, and read incident reports. See `sd-engineering-practice`.
 

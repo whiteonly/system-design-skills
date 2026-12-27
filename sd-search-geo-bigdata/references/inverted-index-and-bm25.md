@@ -161,6 +161,19 @@ Matches of a multi-word query cluster in a few categories, so more postings are 
 
 **Index sorting and tiering.** Order docs by static quality or recency and stop early once enough good hits are found. This works only if the static order agrees roughly with the final score. Web engines go further: a small tier 1 of high-quality documents answers most queries, and lower tiers are consulted only when it returns too little.
 
+**Two orders for two kinds of query.** One posting list has one order, and queries want two. Google is described ([September 2024 overview](https://newsletter.systemdesign.one/p/search-engine-architecture)) as keeping both:
+
+| Postings sorted by | Good for | Bad for |
+|---|---|---|
+| Rank of the word in the document | One-word queries: read the first k and stop. Asked first, answers most queries | Intersection: two lists in different orders cannot be merged in one pass |
+| Document ID | Multi-word queries: walk the lists in step | Early stopping: the best document may be last |
+
+The price is a second copy of the postings. Block-max pruning, above, gets much of both from document-ID order alone, which is why Lucene keeps one. Consider a separate ranked list only for a few very frequent single terms, as a cache of their top results.
+
+The same overview is a compact picture of the remaining parts: a lexicon in memory maps words to IDs and helps correct spelling; a document server, partitioned by document ID like the index, supplies titles and snippets after ranking; near-duplicates are grouped and one canonical page is shown.
+
+> Source correction: the overview mixes two eras. URLserver, lexicon and sorting a forward index into an inverted one come from the 1998 research paper; JavaScript rendering and language models are recent. Use it to learn the roles, not as today's architecture.
+
 ## Sharding: by document or by term
 
 | | Document partitioned (nearly everyone) | Term partitioned |

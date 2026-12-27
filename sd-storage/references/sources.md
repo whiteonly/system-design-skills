@@ -1,6 +1,6 @@
-# Sources (37 links)
+# Sources (39 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-101
 
@@ -75,3 +75,13 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Amazon S3](https://aws.amazon.com/s3)
 - [Azure Blob Storage](https://azure.microsoft.com/en-in/services/storage/blobs)
 - [Google Cloud Storage](https://cloud.google.com/storage)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [How Amazon S3 Achieves 99.999999999% Durability](https://newsletter.systemdesign.one/p/amazon-s3-durability)
+- [How Amazon S3 Works](https://newsletter.systemdesign.one/p/s3-architecture) (public part only)

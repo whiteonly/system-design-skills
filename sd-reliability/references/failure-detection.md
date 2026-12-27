@@ -52,6 +52,33 @@ All-to-all heartbeats cost n² messages: 1,000 nodes at 1/s is about a million a
 
 Expected time until some member probes a dead node is about `e/(e-1)` = 1.58 periods regardless of cluster size; the news spreads in O(log n) rounds. HashiCorp memberlist (Consul, Serf) implements it, with the Lifeguard additions that slow a node's accusations when it is itself overloaded. Gossip membership is eventually consistent: fine for routing, wrong for electing a unique leader.
 
+### Gossip: choosing and sizing it
+
+A shared registry such as ZooKeeper gives every node one consistent view, but all liveness traffic goes through it. Gossip gives up the single view so that no node carries more than a fixed load. The [gossip overview](https://systemdesign.one/gossip-protocol/) (2023) sorts the variants usefully:
+
+| Choice | Option | Behaviour | Use for |
+|---|---|---|---|
+| What is sent | Anti-entropy | compares whole state and patches differences; never stops | repairing replicas; send checksums or Merkle trees, not the data |
+| | Rumour-mongering | only recent updates, dropped after some rounds | fast spread of changes; a small chance that some node misses one |
+| | Aggregation | combines samples into a cluster-wide value | average load, node count |
+| Direction | Push | holder tells random peers | early on, when few nodes know |
+| | Pull | each node asks random peers | late, when most know and stragglers must find out |
+| | Push-pull | both in one exchange | default |
+
+Rumours for speed plus a slow anti-entropy pass for completeness is the normal pair.
+
+**Sizing.** Rounds grow with the logarithm of cluster size: about 15 for 26,000 nodes (log₂ 26,000 = 14.7). Time is rounds × interval, so 200 ms gives 3 s. The interval, not the network, sets the delay. Cost stays small: a 128-node system is cited at under 2% CPU and under 60 KB/s. The hidden limit is **message size**. Once there is more news per round than fits in a message, updates queue and spread slows without any error, so keep large application state out of gossip.
+
+**Making it correct:**
+- Order updates by (generation, version). The generation rises on each restart; without it, a restarted node counting from 1 is ignored in favour of its own old state.
+- Configure a few stable **seed nodes** that everyone contacts, or a cluster can form as two separate islands.
+- Deletions need tombstones, otherwise a peer brings the entry back.
+- During a partition each side keeps gossiping and nobody is told. Detect partitions some other way.
+- A faulty or hostile member can spread false state. Authenticate and encrypt the channel.
+- Watch the spread itself: time until the last node has an update, nodes still without it, messages per update.
+
+Source corrections to that article: a 10 ms interval would finish 15 rounds in 150 ms, not 3 s. Agreement among gossiping peers raises confidence that a node is dead but never makes it certain. And gossip does not provide consensus or a safe leader: Consul, listed there for leader election, gossips membership and elects through Raft (recalled).
+
 ## Leases and fencing
 
 A lease is permission that expires. The holder must renew; if it cannot, it must stop by itself before expiry. That gives exclusive roles without contacting the failed node.

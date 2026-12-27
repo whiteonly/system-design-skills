@@ -2,7 +2,7 @@
 
 22 skills that help Claude design, review and explain large software systems: 21 topic skills, plus a `system-design` router that picks the right ones.
 
-They were built from seven well-known system design repositories, then extended by reading 616 of the articles and papers those repositories link to.
+They were built from eight well-known system design repositories, then extended by reading more than 800 of the articles and papers those repositories link to.
 
 ## The skills
 
@@ -30,10 +30,10 @@ Start with [system-design](system-design/SKILL.md). It holds the overall design 
 | [sd-cloud-devops](sd-cloud-devops/SKILL.md) | Containers, Kubernetes, CI/CD, autoscaling, cost |
 | **Special topics** | |
 | [sd-search-geo-bigdata](sd-search-geo-bigdata/SKILL.md) | Search, maps, crawling, warehouses, analytics |
-| [sd-ml-systems](sd-ml-systems/SKILL.md) | Training and serving models, recommendations, RAG, LLM applications |
+| [sd-ml-systems](sd-ml-systems/SKILL.md) | Training and serving models, recommendations, RAG, AI agents, MCP, prompts, LLM evaluation, fine-tuning, AI coding tools |
 | [sd-payments-fintech](sd-payments-fintech/SKILL.md) | Payments, ledgers, billing, reconciliation |
 | **Practice and examples** | |
-| [sd-interview](sd-interview/SKILL.md) | Interview method, practice, classic design questions |
+| [sd-interview](sd-interview/SKILL.md) | Interview method, practice, classic design questions, mobile, front-end and behavioural rounds |
 | [sd-case-studies](sd-case-studies/SKILL.md) | How real companies built their systems, and the key papers |
 | [sd-engineering-practice](sd-engineering-practice/SKILL.md) | Operating systems, concurrency, code review, teams |
 
@@ -73,6 +73,7 @@ Ask in plain words, and Claude should pick a matching skill:
 - "Review this architecture and tell me what breaks first."
 - "Should I shard this Postgres database yet?"
 - "Give me a mock system design interview."
+- "My AI agent loops and forgets things. How should I redesign it?"
 
 Or call one directly, for example `/system-design` or `/sd-caching`.
 
@@ -82,7 +83,8 @@ Or call one directly, for example `/system-design` or `/sd-caching`.
 - **Not tested in use.** How reliably Claude picks each skill, and how good the answers are, has not been measured.
 - **Some facts are from memory.** Many are marked "recalled", but not all. Check versions, limits and prices against current documentation.
 - **Many links could not be read.** Some sites block automated reading, including most Medium blogs, and other pages are gone or are videos. Charts and diagrams were not read.
-- **"Source correction" notes** mark places where an article looks wrong or out of date.
+- **Some articles are only partly free.** 120 of the 225 newsletter articles from system-design-academy sit behind a sign-up or paywall. Only their public part was used, and they are marked "public part only" in the source lists.
+- **"Source correction" notes** mark places where an article looks wrong or out of date. Many rest on general knowledge and were not looked up.
 
 ## Sources and credits
 
@@ -95,6 +97,7 @@ The topics and links come from these repositories. Thank you to their authors an
 | [karanpratapsingh/system-design](https://github.com/karanpratapsingh/system-design) | CC BY-NC-ND 4.0 |
 | [InterviewReady/system-design-resources](https://github.com/InterviewReady/system-design-resources) | GPL-3.0 |
 | [binhnguyennus/awesome-scalability](https://github.com/binhnguyennus/awesome-scalability) | MIT |
+| [systemdesign42/system-design-academy](https://github.com/systemdesign42/system-design-academy) | CC BY-NC-ND 4.0 |
 | [checkcheckzz/system-design-interview](https://github.com/checkcheckzz/system-design-interview) | None found |
 | [chiphuyen/machine-learning-systems-design](https://github.com/chiphuyen/machine-learning-systems-design) | None found |
 

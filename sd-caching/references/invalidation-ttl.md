@@ -96,6 +96,21 @@ After any subscription gap, **flush the local cache** on reconnect. Always keep 
 
 Cache "does not exist" with a distinct marker, never by confusing it with a miss. Keep the TTL short and **delete the marker when the entity is created**, or new sign-ups see "user not found". Never negative-cache a timeout or a 5xx as "not found". Caching errors for 1-5 s is useful to shed load, as long as they are labelled errors.
 
+## Measuring consistency: Meta's Polaris
+
+A stale entry looks like lost data to the user, and hit rate or latency will never show it. [Meta, retold in 2024](https://newsletter.systemdesign.one/p/cache-consistency) (public part), at about 10¹⁵ cache requests a day, built a separate service, Polaris, that only looks for disagreement. (At that size a 1% miss rate is already 10 trillion fills a day.)
+
+- **It poses as a cache server.** It subscribes to the same invalidation events, then asks the real cache servers whether they show the change. Checking at the moment of change finds problems sooner than sampling random keys.
+- **It has a second event path.** If the invalidation stream is cut, the checker would be as blind as the caches. A separate stream from the writers to Polaris removes that shared failure.
+- **It waits before accusing.** A mismatch is queued and checked again, since many are only in flight.
+- **It asks the database last and rarely**, at 1, 5 or 10 minutes. That protects the database and gives each figure a meaning: "still wrong after 5 minutes".
+
+Finding *why* is a separate job. Logging every change would cost more than the cache itself, so a library inside each cache server records changes only during the short window in which the fill and the invalidation can race (R1 in `patterns.md`).
+
+**Smaller version:** consume your CDC topic, wait 60 s, compare cached version with row version for 1% of changed keys, recheck mismatches after 5 minutes, and export `still_wrong / checked` per key family. One worker does it, and it also notices a stalled invalidator if it reads the log through its own consumer group.
+
+The title's 99.99999999% needs care: the public part does not say what is counted (writes, reads or keys) or after how long. Any such figure is meaningless without both, so state them with yours.
+
 ## Failure modes
 
 | Symptom | Likely cause | Fix |
@@ -114,5 +129,5 @@ Invalidations/s by source, invalidation lag (commit time to delete time) p50/p99
 
 ## Deeper
 
-- Facebook's memcache paper covers regional invalidation from the MySQL log; Meta's later engineering posts on measuring cache consistency describe continuous checking of cached state. Look these up rather than quoting numbers from memory.
+- Facebook's memcache paper covers regional invalidation from the MySQL log. For measurement, Meta's own engineering post on cache consistency is the primary source behind the Polaris section above; open it for the tracing details.
 - "Adaptive TTL" (origin suggests a TTL from observed change rate) is an old web-proxy idea and still an active research area. A simple version: `ttl = clamp(0.1 * time_since_last_change, min, max)`, the same heuristic HTTP caches use.

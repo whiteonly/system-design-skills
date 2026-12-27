@@ -40,9 +40,9 @@ If a named skill is not installed, continue from your own knowledge and say so.
 | Logs, metrics, traces, alerts, dashboards, incidents | `sd-observability` |
 | Containers, Kubernetes, CI/CD, deployments, autoscaling, cloud cost | `sd-cloud-devops` |
 | Search, autocomplete, crawling, maps, nearby, warehouses, analytics | `sd-search-geo-bigdata` |
-| Recommendations, model training and serving, RAG, LLM applications | `sd-ml-systems` |
+| Recommendations, model training and serving, RAG, AI agents, MCP, prompts, LLM evaluation and fine-tuning, AI coding tools | `sd-ml-systems` |
 | Payments, ledgers, billing, reconciliation, exchanges | `sd-payments-fintech` |
-| Interview practice, mock interviews, a classic design question | `sd-interview` |
+| Interview practice, mock interviews, a classic design question, mobile, front-end and behavioural rounds | `sd-interview` |
 | How did a real company build this, which paper introduced it | `sd-case-studies` |
 | Operating systems, concurrency, languages, front end, Git, engineering teams | `sd-engineering-practice` |
 

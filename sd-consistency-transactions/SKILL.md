@@ -66,8 +66,8 @@ Load only what the question needs.
 | File | Read it for |
 |---|---|
 | `references/cap-pacelc.md` | Theorem claims, "is X CP or AP?", partition behaviour, multi-region latency cost |
-| `references/consistency-models.md` | Stale reads, read-your-writes code, linearizable vs serializable, patterns for eventual consistency, Jepsen-style testing |
-| `references/quorums.md` | N/R/W choice, why quorum reads still misbehave, Cassandra levels, repair |
+| `references/consistency-models.md` | Stale reads, read-your-writes code, linearizable vs serializable, strong reads through a cache (S3 witness), patterns for eventual consistency, Jepsen-style testing |
+| `references/quorums.md` | N/R/W choice, why quorum reads still misbehave, hinted handoff in operation, Cassandra levels, repair |
 | `references/conflict-resolution-crdts.md` | Multi-writer, last writer wins, version vectors, CRDTs, escrow |
 | `references/isolation-and-anomalies.md` | ACID/BASE, transaction states, anomalies, real engine behaviour, write skew fixes, retry loop |
 | `references/mvcc.md` | Snapshots, undo and vacuum, bloat, long transactions, xid wraparound |

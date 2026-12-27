@@ -110,9 +110,9 @@ def verify(raw_body: bytes, header: str, secrets: list[bytes], tolerance=300, no
 
 This matches Stripe's documented `t=...,v1=...` scheme; prefer the official library, and note that other providers differ.
 
-Ingress: verify against the **raw bytes** -> `INSERT INTO inbox (psp, event_id, body) ON CONFLICT DO NOTHING` -> 200. A worker does the rest. Rules:
+Ingress: verify against the **raw bytes** -> `INSERT INTO inbox (psp, event_id, body) ON CONFLICT DO NOTHING` -> 200. A worker does the rest. Stripe is reported to give up on a delivery after about 20 seconds ([blueprint](https://newsletter.systemdesign.one/p/design-a-payment-system), 2026), so business logic inside the handler turns one slow query into redeliveries. Rules:
 
-- **Order is not guaranteed**, and timestamps may tie. Do not build on sequence: treat an event as a hint, fetch the current object from the PSP API, and apply that. It costs one API call, so watch rate limits in bursts.
+- **Order is not guaranteed**, and timestamps may tie. Do not build on sequence: treat an event as a hint, fetch the current object from the PSP API, and apply that. It costs one API call, so watch rate limits in bursts. Numbers for that: sizing section of `architecture.md`.
 - **Duplicates happen**, sometimes as two events with different IDs for the same change; the guarded transition handles those.
 - **Worker failures**: park one bad event with its error in a dead-letter table and replay it after the fix. If the PSP API itself is failing, pause the worker instead; lag drains by itself, thousands of parked events do not (Nubank does both, see `architecture.md`).
 - An event for an unknown payment: do not discard. It may have beaten your own commit, or show a charge you lost. Retry for a few minutes, then alert.

@@ -1,6 +1,6 @@
-# Sources (86 links)
+# Sources (99 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -126,3 +126,27 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Interface Definition Language (IDL)](https://en.wikipedia.org/wiki/Interface_description_language)
 - [HTTP Upgrade](https://en.wikipedia.org/wiki/HTTP/1.1_Upgrade_header)
 - [full blog post here](https://blog.postman.com/api-protocols-in-2023/)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [How LinkedIn Adopted Protocol Buffers to Reduce Latency by 60%](https://newsletter.systemdesign.one/p/protocol-buffers-vs-json)
+
+### System design fundamentals
+
+- [How API Gateway Works](https://newsletter.systemdesign.one/p/how-api-gateway-works)
+- [Best Practices for API Design](https://newsletter.systemdesign.one/p/best-practices-for-api-design) (public part only)
+- [Best Practices for API Security](https://newsletter.systemdesign.one/p/api-security-best-practices) (public part only)
+- [API Versioning](https://newsletter.systemdesign.one/p/api-versioning) (public part only)
+- [High Performance APIs](https://newsletter.systemdesign.one/p/api-performance) (public part only)
+- [API Testing Techniques - Part 1](https://newsletter.systemdesign.one/p/api-testing-types) (public part only)
+- [API Testing Techniques - Part 2](https://newsletter.systemdesign.one/p/types-of-api-testing) (public part only)
+- [API Design Concepts - Part 1](https://newsletter.systemdesign.one/p/api-concepts-every-software-engineer-should-know) (public part only)
+- [API Design Concepts - Part 2](https://newsletter.systemdesign.one/p/api-concepts-for-software-engineers) (public part only)
+- [How Remote Procedure Call Works](https://newsletter.systemdesign.one/p/how-rpc-works) (public part only)
+- [How Do Websockets Work](https://newsletter.systemdesign.one/p/how-do-websockets-work) (public part only)
+- [How Do Webhooks Work](https://newsletter.systemdesign.one/p/how-do-webhooks-work)

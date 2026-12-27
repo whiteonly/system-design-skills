@@ -35,6 +35,10 @@ Stream/queue: event source mapping pollers read SQS, Kinesis, Kafka... -> batch 
 
 > **Source correction.** Older explanations still name the Worker Manager; the assignment service has taken that role. An Application Load Balancer invokes Lambda *synchronously*; asynchronous invocation comes from the `Event` invocation type, used by services such as S3 and SNS.
 
+Scale for orientation: a [walk-through from 2024](https://newsletter.systemdesign.one/p/how-does-aws-lambda-work) gives over 10 trillion requests a month (10^13 / 2.59 million s = about 3.9 million a second on average) and 99% of requests served by an environment that already exists. The design lesson it draws is general: the table of "who runs what" is written by one leader to an external log and read by followers. If that table lived only in the leader's memory, its loss would leave thousands of healthy, paid-for environments that nobody can find, and new ones would be started beside them. Worker hosts are *leased* for a period, so forgotten ones return by themselves.
+
+> **Source correction.** The same text describes restoring a microVM snapshot as what happens on every cold start, with 90% less delay. For your function that applies only if **SnapStart** is enabled (below). Otherwise init runs in full.
+
 ### Firecracker
 A minimal VMM on KVM, in Rust, about 50,000 lines, with only a handful of emulated devices (virtio net and block, serial, minimal keyboard controller). From the paper (NSDI 2020): boot to application code in as little as 125 ms, under 5 MB of memory overhead per microVM, up to 150 microVMs created per second per host. A *jailer* wraps each VMM in its own cgroup, namespaces and seccomp filter as a second barrier. That gives VM-grade isolation at near-container density, so tenants can share a host.
 

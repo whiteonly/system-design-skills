@@ -49,6 +49,10 @@ Every rule in a shared gateway needs the gateway team to change it. When teams q
 - **API marketplace or product**: plans, metering, billing and onboarding.
 - **Bridging platforms**: a stable façade over legacy, multi-cloud and new systems; also the hinge of a strangler migration.
 
+Two symptoms that say the edge is missing, from a [beginner's walkthrough](https://newsletter.systemdesign.one/p/how-api-gateway-works): clients hold a separate public URL for each service, so every split or move of a service breaks them; and phones download the payload that was designed for desktops. The first calls for a gateway, the second for a BFF or sparse fields. The article lets the gateway detect the device from request headers. Prefer an explicit signal (a route, client ID or app version header): `User-Agent` is unreliable, and any header that changes the answer must be in the cache key.
+
+*Source correction:* the same article lists authorisation among the non-business logic to move out of the services. That holds for coarse checks (valid token, scope). Whether this user may see this order needs domain data and stays in the service.
+
 Examples: Amazon API Gateway, Apigee, Azure API Management, Kong, Envoy Gateway, Tyk, KrakenD, NGINX. (*Source correction:* "Azure API Gateway" is really Azure API Management.) On Kubernetes, the Gateway API resources (`HTTPRoute`, `GRPCRoute`) are the vendor-neutral configuration.
 
 | Choose | When |

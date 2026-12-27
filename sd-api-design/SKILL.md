@@ -1,6 +1,6 @@
 ---
 name: sd-api-design
-description: "Design, review and debug APIs: REST, GraphQL, gRPC, SOAP, webhooks, WebSockets, SSE. Covers endpoints, status codes, errors, pagination, versioning, idempotency keys, batch and async jobs, gateways, BFFs, API security and testing. Use for: which endpoints do I need, should this be GraphQL, customers get charged twice on retry, change this field without breaking clients, push live updates to the browser, sockets drop after 60 seconds. OAuth/JWT internals: sd-security-identity. Rate-limit algorithms: sd-reliability. HTTP versions: sd-networking."
+description: "Design, review and debug APIs: REST, GraphQL, gRPC, SOAP, webhooks, WebSockets, SSE. Covers endpoints, status codes, errors, pagination, versioning, idempotency keys, batch and async jobs, gateways, BFFs, API security and testing. Use for: which endpoints do I need, should this be GraphQL, customers get charged twice on retry, change this field without breaking clients, push live updates to the browser, sockets drop after 60 seconds, API is slow. OAuth/JWT internals: sd-security-identity. Rate-limit algorithms: sd-reliability. HTTP versions: sd-networking."
 ---
 
 # API design
@@ -86,11 +86,12 @@ One to a few services: an L7 load balancer plus an auth library is enough. Add a
 | [references/gateway-bff.md](references/gateway-bff.md) | gateway pipeline, product choice, sizing, composition, BFF |
 | [references/api-security.md](references/api-security.md) | auth choice, API keys, request signing, OWASP API risks, CORS |
 | [references/api-testing.md](references/api-testing.md) | test strategy, contract tests, fuzzing, load tests |
+| [references/performance.md](references/performance.md) | an endpoint or screen is slow; latency budget, payload size, compression, sync or async, scaling |
 | [references/webhooks.md](references/webhooks.md) | sending or receiving webhooks, signatures, retries, SSRF |
 | [references/realtime-connections.md](references/realtime-connections.md) | long polling, SSE, WebSocket, a million connections, reconnect storms |
 | [references/sources.md](references/sources.md) | every collected link, to open and read originals |
 
-Typical sets: a new public API needs rest-design, pagination, idempotency and security. A live-update feature needs realtime-connections. "Our partners keep breaking" needs versioning and testing.
+Typical sets: a new public API needs rest-design, pagination, idempotency and security. A live-update feature needs realtime-connections. "Our partners keep breaking" needs versioning and testing. "The API is slow" starts with performance.
 
 ## Going deeper
 
@@ -122,6 +123,7 @@ When the user keeps asking for more, go one level down on the *same* point inste
 14. Shipping `/v2` without a way to know who still uses `/v1`.
 15. A **GET that changes state**, common in operation-style APIs; crawlers, previews and retries will call it.
 16. Choosing REST "for caching" and then reading through POST or without cache headers.
+17. Adding a cache or more servers before counting calls and queries per request. The slow path returns at the next miss.
 
 ## Related skills
 

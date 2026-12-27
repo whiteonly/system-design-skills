@@ -1,6 +1,6 @@
 # Payment system architecture
 
-Contents: who is who, how money moves, services, end-to-end pay-in, pay-out, commerce around the payment, sizing, availability, monitoring, real systems, learning path.
+Contents: who is who, how money moves, build or integrate, services, end-to-end pay-in, pay-out, commerce around the payment, sizing, availability, monitoring, real systems, learning path.
 
 ## Payments ecosystem: who does what
 
@@ -35,6 +35,18 @@ Consequences for software:
 - "Succeeded" from a PSP is a promise, not cash. Track *authorised*, *captured*, *settled* and *paid out* as separate facts.
 - Your ledger needs a **receivable from PSP** account between capture and bank deposit. Without it nobody can say where the money is.
 - Reconciliation is part of the product, not a finance afterthought. See `reconciliation.md`.
+
+## Build, integrate or use a hosted page
+
+| Route | You get | You pay | Sensible when |
+|---|---|---|---|
+| Hosted checkout or payment link | Days to launch; PSP does the page, methods and authentication | Limited control of the page | First version, few products, donations |
+| PSP API with embedded fields | Your own flow, saved cards, split payments | Per-transaction fee plus the back end described in this skill | Most companies, small to large |
+| Your own processing: scheme and acquirer links, licences, fraud, disputes | Lower unit cost, control | A long programme before the first payment, then permanent compliance | Very large volume, or payments is the product |
+
+The [Stripe integration blueprint](https://newsletter.systemdesign.one/p/design-a-payment-system) (2026, public part) puts licences alone at 12-24 months and sees the last route paying off only at billions a year. Do the sum for your own case: saving 0.5% on $200 M a year is $1 M, which hardly funds the team, its audits and on-call. There is a middle step the blueprint skips: keep the PSP, but negotiate interchange-plus pricing, add local acquiring and then a second PSP.
+
+**Source correction**: it says that hosted checkout cannot react to payment events in real time. The page is hosted, but webhooks still arrive, so state machine, ledger and reconciliation are needed on every route.
 
 ## Payment system components
 
@@ -140,6 +152,8 @@ Worked example, 1 M orders/day: average 1,000,000 / 86,400 = 11.6/s; at a 10x pe
 
 PSP latency dominates: at 1.5 s per authorisation and 116/s, Little's law gives 174 calls in flight. Size connection pools and worker concurrency for that, and for 5x when the PSP slows down. Never hold a database transaction open during the call.
 
+**Provider limits are part of sizing.** The same blueprint counts 5-10 Stripe events per payment, more than the 3-5 assumed above, and quotes a default of 100 API requests/s per account and 25/s per endpoint (2026; ask for your own limits). For 100,000 payments a day that is 500,000 to 1,000,000 events: on average up to 11.6/s, at a 10x peak 116/s. If a worker fetches the current object for every event, the webhook backlog alone passes the account limit and starves checkout. So limit the worker's rate below the quota, reserve a share for live payments, merge events for one object that arrive together, and skip event types you do not use.
+
 ## Availability and degradation
 
 - PSP down: route *new* attempts to another provider; never move an attempt in `unknown`.
@@ -185,6 +199,18 @@ A [post](https://monzo.com/blog/2016/09/19/building-a-modern-bank-backend/) from
 - Moving to Kubernetes cut production infrastructure to about a quarter of the former cost, partly because builds used spare capacity in place of dedicated machines. The baseline was wasteful, so do not expect the same.
 
 Starting with services was a deliberate bet on many future teams. Nubank reports the opposite route: one service grew huge and took months to split. Neither proves that a small team should start with 100 services.
+
+### Razorpay, 2020: known spikes in a payment gateway
+
+Food vendors ran flash sales minutes before cricket matches of the Indian league, and the gateway saw up to 1,500 requests/s ([case study](https://newsletter.systemdesign.one/p/payment-gateway-architecture), 2024, a secondary account).
+
+- **Autoscaling was too slow.** A new server needed about 4 minutes to become healthy. At 1,500/s that is 360,000 requests before help arrives. They estimated transactions ahead, scaled out beforehand with prebuilt images, and used autoscaling mainly to shrink afterwards.
+- **Database connections ran out before the database did.** PHP processes cannot share a pool, so each held its own MySQL connection. ProxySQL beside each application instance pools and throttles them, with a direct MySQL connection as fallback.
+- **Rate limit at the edge of each service**: Nginx as a sidecar with its own cache and one expiring counter per key and time window.
+- **Bank routing by predicted success**, learned from recent results per external gateway.
+- Load tests with k6, then profiling, repeated as a cycle.
+
+What to change when you copy it. A fixed window lets through up to twice the limit around a boundary; use a sliding window or token bucket where the backend has no slack. A direct fallback removes the connection cap at the worst moment, so give it a small cap of its own. ProxySQL can cache query results: never for payment state, balances or idempotency keys. And limit by merchant, so one sale cannot use up the capacity of the others. Prewarming works because match times are known; surprise peaks need headroom and shedding of low-value traffic first.
 
 ### Shorter cases
 - Grammarly, [billing and payments platform](https://www.grammarly.com/blog/engineering/billing-and-payments-platform/): a buyer of PSP services, not a bank. See `subscriptions-billing.md`.

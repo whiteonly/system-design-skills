@@ -1,6 +1,6 @@
-# Sources (112 links)
+# Sources (120 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-101
 
@@ -165,3 +165,22 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Xiong Wang](https://www.linkedin.com/in/wangxiong/)
 - [Carlos Arguelles](https://www.linkedin.com/in/ACoAAABj60kByWwNDRyWLdeCCmaKZYUHd4LynqQ)
 - [here](https://lnkd.in/ehbZzZck)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [How Virtual Machines Work](https://newsletter.systemdesign.one/p/virtualization-architecture) (public part only)
+- [How Amazon Lambda Works](https://newsletter.systemdesign.one/p/how-does-aws-lambda-work)
+
+### System design fundamentals
+
+- [How CI/CD Works](https://newsletter.systemdesign.one/p/how-does-a-ci-cd-pipeline-work) (public part only)
+- [Deployment Patterns](https://newsletter.systemdesign.one/p/deployment-patterns)
+- [How Docker Works](https://newsletter.systemdesign.one/p/how-do-docker-containers-work) (public part only)
+- [How GitOps Works](https://newsletter.systemdesign.one/p/how-argocd-works-gitops-kubernetes) (public part only)
+- [How Kubernetes Works](https://newsletter.systemdesign.one/p/kubernetes-architecture) (public part only)
+- [How Terraform Works](https://newsletter.systemdesign.one/p/how-terraform-works-internally) (public part only)

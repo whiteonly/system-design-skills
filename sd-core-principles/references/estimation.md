@@ -1,6 +1,6 @@
 # Capacity estimation and numbers to know
 
-Contents: when to estimate · units · latency numbers · throughput anchors · method · worked example · quick estimates · cost · turning estimates into decisions
+Contents: when to estimate · units · latency numbers · throughput anchors · method · worked example · cache sizing example · quick estimates · cost · turning estimates into decisions
 
 ## Why estimate
 
@@ -101,7 +101,7 @@ Best method: derive from CPU. `cores = peak rps × CPU seconds per request ÷ ta
 ## Method
 
 1. Write the drivers: DAU, actions per user per day, read:write ratio, object sizes, retention, regions.
-2. Average rate = DAU × actions / 86,400. Peak = 2-5x average for consumer products; 10x+ for scheduled events, sales and sport. Evidence: [Brewer (2001)](https://people.eecs.berkeley.edu/~brewer/papers/GiantScale-IEEE.pdf) saw 1.6 to 6 across very large sites, and a film-ticket site that added 10x capacity for one premiere was still overloaded. For such events plan a degraded mode, not only more servers.
+2. Average rate = DAU × actions / 86,400. Peak = 2-5x average for consumer products; 10x+ for scheduled events, sales and sport. Evidence: [Brewer (2001)](https://people.eecs.berkeley.edu/~brewer/papers/GiantScale-IEEE.pdf) saw 1.6 to 6 across very large sites, and a film-ticket site that added 10x capacity for one premiere was still overloaded. For such events plan a degraded mode, not only more servers. A quick alternative is the [10% rule](https://systemdesign.one/back-of-the-envelope/): put a tenth of the day into the busiest hour. One million a day gives 100,000 / 3,600 = 28/s, or 2.4x the average. It describes an hour, so short bursts inside it are higher.
 3. Storage = writes/day × size × retention × replication × overhead (indexes 1.3-2x, free space for compaction 1.3-2x, backups).
 4. Bandwidth = rate × response size. Do ingress, egress and replication separately.
 5. Memory = hot set. Count items actually read in the window, or assume 20% of items serve 80% of reads, then test.
@@ -127,6 +127,25 @@ Inputs: 10 million DAU, 40 feed loads and 2 posts per user per day, 20% of posts
 | Survive one of three zones | 116 / 2 = 58 per zone, 8-core nodes | 8 per zone, 24 nodes (192 cores) |
 
 Conclusions: metadata writes fit one primary for years; images dominate storage and egress, so object storage plus a CDN is not optional; the app tier is small. At 95% CDN hit rate, the origin sends ~2.8 Gbps at peak. The design effort belongs in feed reads and media, not in sharding posts on day one.
+
+## Second example: where a cache estimate goes wrong
+
+A URL shortener, with the inputs of [this guide (2023)](https://systemdesign.one/back-of-the-envelope/): 1,000 writes/s, 100 reads per write, 2.5 KB per record, kept 5 years, 3 copies, one day of cache with the 80/20 rule. The guide shows its results as pictures, so the sums are ours.
+
+| Quantity | Calculation | Result |
+|---|---|---|
+| New records | 1,000 × 86,400 | 86.4 million/day, 216 GB/day |
+| Storage | 216 GB × 1,825 days × 3 | 394 TB raw, 1.18 PB with copies |
+| Ingress | 1,000 × 2.5 KB | 2.5 MB/s = 20 Mbps |
+| Egress, whole record | 100,000 × 2.5 KB | 250 MB/s = 2 Gbps |
+| Cache by the rule | 100,000 × 86,400 × 20% × 2.5 KB | 4.3 TB |
+
+The last row is the trap. It takes 20% of *requests*, though one popular link accounts for many of them. The cache holds *distinct* links: if reads concentrate on 50 million links a day, it needs 125 GB, some 35 times less. Count unique keys in a log sample. Also ask what is really served: a redirect needs the target address, perhaps 200 bytes, not the 2.5 KB record.
+
+**Source corrections** to the guide:
+- `QPS = cores / seconds per request` is the rate at 100% CPU, where queues are endless. Multiply by a target utilisation of 0.5-0.7, and use CPU seconds, not elapsed time.
+- It advises designing for average traffic first and not provisioning for the peak. Shedding load or serving stale data suits rare extremes; the ordinary daily peak must fit, with one zone gone.
+- It lists a boolean as 4 bytes. Most databases and languages store 1 byte or less, plus alignment.
 
 ## Quick estimates to practise
 
@@ -163,6 +182,6 @@ Compute **cost per unit** (per 1,000 requests, per active user) and plot it. Ene
 | Peak:average above ~5 | Queue to flatten, or fast autoscaling plus prewarming |
 | Rebuild time above recovery objective | Smaller shards |
 
-Then keep it honest: load test one node to its knee, record rps per node at the latency target, and compare forecast to actual each quarter. Common errors: averages used as peaks, replication and indexes forgotten, bits mixed with bytes, daily actives confused with registered users, retries and bots ignored.
+Then keep it honest: load test one node to its knee, record rps per node at the latency target, and compare forecast to actual each quarter. A straight-line forecast misses weekly and yearly rhythm. Compare with the same week last year or use a seasonal model, and add what marketing and product have planned, which no history contains. Common errors: averages used as peaks, replication and indexes forgotten, bits mixed with bytes, daily actives confused with registered users, retries and bots ignored.
 
 Interview pacing of all this belongs to `sd-interview`.

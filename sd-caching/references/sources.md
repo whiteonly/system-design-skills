@@ -1,6 +1,6 @@
-# Sources (88 links)
+# Sources (91 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -143,3 +143,17 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Amazon Elasticache](https://aws.amazon.com/elasticache)
 - [Aerospike](https://aerospike.com)
 - [Love Sharma](https://twitter.com/Zonito87)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [How Meta Achieves 99.99999999% Cache Consistency](https://newsletter.systemdesign.one/p/cache-consistency) (public part only)
+
+### System design fundamentals
+
+- [Top 5 Caching Patterns](https://newsletter.systemdesign.one/p/caching-patterns)
+- [Redis Use Cases](https://newsletter.systemdesign.one/p/redis-use-cases)

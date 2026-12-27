@@ -1,6 +1,6 @@
-# Video
+# Video and audio streaming
 
-Designs: on-demand streaming (Netflix, YouTube), live sports broadcast (ESPN), live social streaming (Twitch). Shared base first.
+Designs: on-demand streaming (Netflix, YouTube), live sports broadcast (ESPN), live social streaming (Twitch), music streaming (Spotify). Shared base first.
 
 ## How streaming works
 
@@ -15,7 +15,7 @@ A video is cut into segments of 2-6 s and encoded at several bitrates (a *ladder
 | MPEG-DASH | Playback | 10-30 s classic | Codec-neutral; players run on Media Source Extensions |
 | Low-latency HLS or DASH | Playback | 2-6 s | Partial segments, chunked transfer |
 
-CMAF lets HLS and DASH share the same fragmented MP4 files, so you store one set and two manifests.
+CMAF lets HLS and DASH share the same fragmented MP4 files, so you store one set and two manifests. Manifests come in two levels: a *master* list of renditions, which hardly changes, and per rendition a *media* list of segments, which in a live stream changes with each segment. Hence two cache lifetimes: long for segments and master, very short for live media lists.
 
 > Source corrections: DASH is not simply impossible on Apple devices. Safari on macOS and iPadOS runs DASH players through Media Source Extensions, and recent iPhones offer Managed Media Source. HLS remains the safe choice there. HLS is also not limited to H.264 and H.265.
 
@@ -60,6 +60,8 @@ PUT  /v1/videos/{id}/position {seconds}
 GET  /v1/search?q=&cursor=
 ```
 
+For large files the upload needs arithmetic. The [YouTube article](https://newsletter.systemdesign.one/p/youtube-system-design) (2026) sets a limit of 256 GB. S3-type multipart uploads allow at most 10,000 parts, so parts must be at least 256 GB / 10,000 = 25.6 MB; use 32 or 64 MB. Each part has its own signed URL, handed out in batches because they expire, and the client stores which parts are done so that it can resume after a restart.
+
 The player pulls segments from the edge. No API "streams" bytes with an offset; the player seeks by choosing a segment.
 
 **High-level design.**
@@ -84,13 +86,15 @@ Content checks run in parallel: hash and fingerprint matching for copyright, cla
 
 **Deep dive 2: codecs and cost.** HEVC, VP9 and AV1 save roughly 30-50% of bits against H.264 at much higher encoding cost. Encode in the better codec only where views x bytes saved is worth more than the compute. Views follow a steep power law, so that is a small share of titles.
 
-**Deep dive 3: edge delivery.** With a fixed catalogue, predict tomorrow's demand by region and fill caches at night, when the boxes are idle (around 4 a.m. in [one description](https://interviewready.io/learn/system-design-course/netflix_movie_onboarding/video_processing), which credits them with about 90% of Netflix traffic; undated). Netflix's Open Connect places appliances inside access networks ([When you press Play](http://highscalability.com/blog/2017/12/11/netflix-what-happens-when-you-press-play.html)). For a long tail, use tiered caches: edge, regional, shield, origin. Evict by frequency and size, not plain LRU, because one-hit videos flush useful ones. Steer clients with several candidate hosts in the manifest, so the player can switch by itself mid-film. (`sd-traffic-management`, `sd-networking`)
+**Deep dive 3: edge delivery.** With a fixed catalogue, predict tomorrow's demand by region and fill caches at night, when the boxes are idle (around 4 a.m. in [one description](https://interviewready.io/learn/system-design-course/netflix_movie_onboarding/video_processing), which credits them with about 90% of Netflix traffic; undated). Netflix's Open Connect places appliances inside access networks, and CloudFront offers embedded points of presence there too ([When you press Play](http://highscalability.com/blog/2017/12/11/netflix-what-happens-when-you-press-play.html)). For a long tail, use tiered caches: edge, regional, shield, origin. Evict by frequency and size, not plain LRU, because one-hit videos flush useful ones. Steer clients with several candidate hosts in the manifest, so the player can switch by itself mid-film. (`sd-traffic-management`, `sd-networking`)
 
 **Deep dive 4: start-up time.** DNS + TLS + playback call + manifest + first segments. Prefetch the manifest and first segment for likely next titles; start at a modest rung; use short first segments.
 
 **Rights.** Check region from the network address with a licence table at playback time (accept VPN leakage and block known exits). DRM: common encryption with Widevine, PlayReady and FairPlay; licences are short-lived and tied to the device. Signed URLs stop hotlinking but not copying.
 
 **Resume.** Write position every 10-30 s and at pause: 25M streams / 15 s = 1.7M writes/s at peak, so buffer in memory and coalesce to the last value. Losing 30 s of position is harmless.
+
+> Source correction: the [YouTube article](https://newsletter.systemdesign.one/p/youtube-system-design) says that progress updates alone make millions of writes a second, for 1M uploads a day and 100 views per upload. That is 100M views a day; at an assumed 10 minutes each, 700,000 play at once, and one update per 10 s is 70,000/s. Millions are right only at the scale used here. Derive this number, do not quote it. Its idea of answering without waiting for the write is fine, as the position is a last-write-wins value.
 
 **View counts.** Count from events with fraud filtering; show approximate numbers fast and exact numbers later. Creator payment uses the audited batch figure.
 
@@ -115,11 +119,15 @@ venue -> encoder A -> network 1 -> region 1: transcode -> package -> origin 1 \
       -> encoder B -> network 2 -> region 2: transcode -> package -> origin 2  -> multiple CDNs -> players
 ```
 
+At the size of the [live streaming article](https://newsletter.systemdesign.one/p/live-streaming-system-design) (2026), 50M viewers x 5 Mbps = 250 Tbps. With 2-s segments that is 25M segment requests/s and as many manifest requests, five to ten times the design here, so capacity is a matter of contracts with several CDNs made months before.
+
 **Deep dives.**
 
+- *From venue to cloud.* A dedicated line (AWS Direct Connect, Azure ExpressRoute) gives steady bandwidth, and on it RTMP over TCP is acceptable. Over the open internet prefer SRT: it resends lost packets only within a delay you set, then gives up on them, where TCP would hold back everything behind the lost packet. Classic RTMP carries H.264; H.265 needs newer extensions on both ends. WebSocket has no media timing or loss handling, so keep it for chat ([same article](https://newsletter.systemdesign.one/p/live-streaming-system-design)).
+- *Partial failure.* If the 1080p encoder dies, keep publishing 720p and below, and let players step down. Whatever coordinates the pipeline must treat each rendition as its own unit. Take the dead rendition out of the master list for new viewers, and keep the segment numbers aligned so it can return.
 - *Two full paths.* Hot-hot from the camera on, with synchronised timecodes so segments from A and B are interchangeable. The packager or player switches path if one stalls.
 - *Thundering herd on each segment.* All players want segment N in the same second. Edge caches must coalesce requests, with a shield above them. Cache the live manifest for about half a segment, segments for long. Do not cache "404 for a segment that is not ready" for more than a second.
-- *Delay budget.* Capture and encode 2 s, transcode 2 s, segment 4 s, edge 1 s, player buffer 2-3 segments (8-12 s): 17-21 s. To get under 15 s, cut segments to 2 s or use partial segments. Each cut reduces the buffer and raises rebuffering.
+- *Delay budget.* Capture and encode 2 s, transcode 2 s, segment 4 s, edge 1 s, player buffer 2-3 segments (8-12 s): 17-21 s. To get under 15 s, cut segments to 2 s (the article reports that Netflix does this for live events) or use partial segments. Each cut reduces the buffer and raises rebuffering.
 - *Joining spike.* Millions authenticate in five minutes: 10M / 300 s = 33k/s. Pre-issue tokens, open a lobby early, pre-scale (autoscaling is too slow), and prepare a degraded mode that skips entitlement checks and settles later.
 - *Ads.* Server-side insertion stitches ads into each viewer's manifest, which makes manifests personal and hard to cache; keep the segments shared. Replacing the billboards *inside* the picture needs a separate rendition per audience group, so use few groups; colour keying is cheap but fails on shirts and skin of the same colour, which is why object segmentation is used ([options compared](https://interviewready.io/learn/system-design-course/netflix_movie_onboarding/video_processing)).
 - *Transcode workers.* Send references through the queue and keep the video in storage; a worker writes its output, then publishes "done" ([course outline](https://interviewready.io/learn/system-design-course/live_streaming_system/live_streaming_requirement_breakdown)).
@@ -151,3 +159,30 @@ Many sources, most with few viewers, and chat matters as much as video.
 - *Viewer counts.* Count heartbeats per edge, sum every 10 s; use HyperLogLog for unique viewers.
 
 **Bottlenecks and failures.** Ingest region loss (client retries the next nearest), a raid that moves 100k viewers to a small channel in seconds (coalescing and a pre-warm on the raid event), chat floods. **Follow-ups.** Clips (reference segment ranges, copy on save), subscriptions and gifts (`commerce-and-money.md`), co-streaming over WebRTC, muted copyrighted audio. For very large single streams: [Facebook Live to 800,000 viewers](http://highscalability.com/blog/2016/6/27/how-facebook-live-streams-to-800000-simultaneous-viewers.html), [Justin.tv](http://highscalability.com/blog/2010/3/16/justintvs-live-video-broadcasting-architecture.html).
+
+## Design a music streaming service like Spotify
+
+Like on-demand video with small files. Delivery gets easy, and the catalogue, playlists, offline use and honest play counts carry the interview.
+
+**Scope.** Search and play songs, playlists, artist uploads, offline downloads. Quality: sound within 200-300 ms of the tap, no gap between tracks, almost no stalls.
+
+**Estimates.** The [article](https://newsletter.systemdesign.one/p/spotify-system-design) (2025) takes a small service: 500,000 users, 30M songs of about 3 MB. 90 TB of audio, 3 GB of song metadata, 0.5 GB of user data. At 12 songs a day each: 6M plays a day, 70/s, about 21 TB a day, 2 Gbps on average. So metadata fits on one SQL server, and storage and egress are the bill.
+
+> Source correction: 90 TB is one file per song, but the same article offers 64, 128 and 320 kbps. For 3.5 minutes those are 1.7, 3.4 and 8.4 MB, 13.4 MB together: 400 TB per codec, 800 TB if every song exists in both Ogg and AAC. Copies in other regions come on top.
+
+**Data model.** `tracks(track_id, title, album_id, duration, rights_by_country)`, `files(track_id, codec, bitrate, object_key)`, `playlists(playlist_id, owner_id, version)`, `playlist_items(playlist_id, position_key, track_id)`, `plays` as an event log. Use a position key that allows inserting between two others, so that moving one song rewrites one row.
+
+**API.** `GET /v1/tracks/{id}/playback` returns signed URLs and bitrates; `POST /v1/plays {play_id, track_id, ms_played}`; playlist edits with `If-Match: version`.
+
+**High-level design.** The app gets metadata and a short-lived signed URL from the API, then reads audio from the edge cache, never through the API servers. Artists upload to object storage; a worker checks, normalises loudness, encodes every bitrate, and publishes the track when all files exist.
+
+**Deep dives.**
+
+- *Two ways to deliver.* Whole files read with HTTP range requests, or segments with a manifest (HLS or DASH). Ranges are simpler and cache well; Spotify's own test at the top of this file fetched ranges of about 512 kB. With whole files you change bitrate at the next range or track. Segments pay off with DRM or when one player must also play video.
+- *Fast start and no gap.* The next song is usually known. Fetch its first seconds while the current one plays, and hold recent songs in an encrypted cache on the device. A repeated song then costs no network at all.
+- *Popularity.* A few songs make most plays, and tens of millions are hardly played. Edge caches serve the first group; the long tail comes from the origin, so keep only one or two bitrates of rarely played songs and encode the rest on demand.
+- *Play counts are money.* Royalties follow them. The client sends events with a `play_id`, also later after offline use. Deduplicate, apply the rule for what counts as a play, filter bots, and pay from the batch result, not from the live counter.
+- *Offline.* Encrypted files plus a licence that must be renewed, for example each month. Limit devices per account.
+- *Rights.* A track may be allowed in one country only. Check at playback, and show greyed-out entries in playlists instead of removing them.
+
+**Bottlenecks and failures.** An album release (one album, everybody, one minute: warm the edges and coalesce), the metadata database (cache; the app keeps playing what it has), an object store region (second copy). Watch: time to first sound, stalls per hour, edge hit ratio by bytes. **Follow-ups.** Shared playlists edited together, recommendations (`search-crawl-rank.md`), playing on another device (one session with one active device), podcasts, lyrics in time with the music.

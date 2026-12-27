@@ -2,7 +2,7 @@
 
 Tags: [V] opened and checked December 2026, [S] secondary, [R] recalled. The Netflix tech blog refused automated loading, so much of this file is [S] or [R]. Two overview articles were read in full; both are second-hand compilations. Video encoding and delivery are in [video-pipelines.md](video-pipelines.md); push in [messaging-realtime.md](messaging-realtime.md).
 
-Contents: Overall architecture, Press play step by step, Moving to AWS, API evolution, Java, Caching, Databases, Delivery pipeline, Resilience, Others
+Contents: Overall architecture, Press play step by step, Moving to AWS, API evolution, Java, Caching, Databases, Delivery pipeline, Resilience, Microservice dependencies, Others
 
 ## Overall architecture and tech stack
 
@@ -32,6 +32,8 @@ Source: [High Scalability, December 2017](http://highscalability.com/blog/2017/1
 3. It returns URLs for up to ten Open Connect servers, chosen by the client's IP address and data from internet providers.
 4. The client tests them, takes the best, and keeps testing while it plays.
 5. If quality drops, it lowers the bitrate or switches server.
+
+A [shorter retelling, November 2023](https://newsletter.systemdesign.one/p/how-does-netflix-work) [S] gives the same flow at 247 million subscribers and about 700 microservices, and adds why internet providers host the boxes: without them they would have to buy more capacity to carry the traffic. It says the CDN handles everything after play is pressed; step 2 shows that playback authorisation still runs in AWS.
 
 So the control plane narrows the choice, and the client decides with what it can measure. Servers need not know about each other, and one failing affects only its own streams until they switch. This depends on owning the player: Netflix supplies the SDK even on televisions.
 
@@ -143,6 +145,20 @@ plan (Jira, Confluence) → code (mostly Java) → build (Gradle, plugins)
 - **Regional evacuation** [V, 2017 overview]: three regions (Virginia, Oregon, Dublin), three zones in each. A region is failed on purpose every month, and traffic moves away in about six minutes. Data must already be in all three. This needs spare capacity: with three equal regions, each survivor's load rises by 50% [R]. The monthly drill is the part to copy; an untested failover is a guess.
 - **Fallbacks by product value**: if personalisation fails, show popular titles. Decide the degraded page with product owners in advance.
 - **Load shedding by priority**: prefetch requests are dropped before playback requests [R].
+
+## Microservice dependencies
+
+Source: [Microservices Lessons From Netflix, October 2023](https://newsletter.systemdesign.one/p/netflix-microservices) [S]. Only the free part was available: the reasons for the move and the first group of lessons. It covers the same ground as the talk [Guide to Microservices](https://www.youtube.com/watch?v=CZ3wIuvmHeM&t=2837s), which was not opened.
+
+They left the monolith because faults were hard to find among many changes to one codebase, one machine could not grow further, and many parts could take everything down.
+
+- **Availability multiplies.** A page that needs ten services, each up 99.9% of the time, is up 0.999^10 = 99.0%: over 7 hours of trouble a month instead of 43 minutes. Reliability work on each service cannot fix this; needing fewer of them can.
+- **So name the critical services** and build a path that works with only those. Every other call gets a circuit breaker and a fallback, down to a static page.
+- **Test the breaker.** Inject failures with artificial traffic. An untried fallback is another fault waiting.
+- **Test combinations grow** faster than services, so testing the critical set alone is realistic where testing all combinations is not.
+- **A shared gateway tends to become the next monolith.** Teams' client libraries run inside it, bringing their memory use, bugs and transitive dependencies. Keep logic out of it.
+
+> Source correction: the article relies on exponential backoff against thundering herds. Clients that failed together also back off together, so add random jitter. It also calls calls between services "intra-service"; they are inter-service.
 
 ## Others
 

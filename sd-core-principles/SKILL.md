@@ -16,7 +16,7 @@ Use this skill to turn "make it scale" or "make it fast" into numbers, find the 
 5. **Bound the gain.** If the part is 20% of the time, removing it yields at most 1.25x.
 6. **Pick the cheapest sufficient move**, in this order: remove work → fix the algorithm, query or index → cache or precompute → batch or defer → scale up → scale out → partition → re-architect. Later items cost more, for ever.
 7. **Say what moves next.** Each fix relocates the bottleneck, commonly to the database.
-8. **State the trade-off and the flip condition.** "We accept 2 s stale reads; revisit if writes pass 5,000/s."
+8. **State the trade-off, the unit cost and the flip condition.** "We accept 2 s stale reads at $0.02 per 1,000 requests; revisit if writes pass 5,000/s."
 9. **Verify.** A load test, profile or canary, with the metric that will prove it.
 
 For a live system, evidence comes first: ask for or gather a trace, a profile and saturation metrics before proposing architecture. For a greenfield system, step 3 leads.
@@ -70,7 +70,8 @@ Ask for each component: which measured number needs it, what breaks without it, 
 | `references/estimation.md` | Sizing servers, storage, bandwidth, cost; latency numbers; a full worked example |
 | `references/state-and-elasticity.md` | Sessions, sockets, stateful services, graceful shutdown, autoscaling |
 | `references/staged-scaling.md` | What to do next as a product grows, triggers per stage, common problems and first answers |
-| `references/tradeoffs-and-principles.md` | Comparing options, CAP/PACELC/BASE/SOLID, decision records, over-engineering |
+| `references/tradeoffs-and-principles.md` | Comparing options, CAP/PACELC/BASE/SOLID, decision records, cost as a requirement, cloud design pitfalls, over-engineering |
+| `references/tradeoff-catalogue.md` | Quick lookup of about 50 trade-off pairs with the deciding question and trap; checklist of core concepts and the skill that covers each |
 | `references/profiling-and-load-testing.md` | Investigating a slow system, bottleneck checklist, flame graphs, load tests (also continuous), benchmarks, regression gates |
 | `references/os-and-resource-tuning.md` | CPU throttling in containers, memory, disk, TCP, web server, symptom index by latency bump |
 | `references/garbage-collection.md` | GC pauses, heap sizing, leaks: JVM, Go, Node, Python, Ruby, .NET |
@@ -110,8 +111,9 @@ If the user has data, use it: compute percentiles, fit the curve, run the sizing
 11. Sharding or splitting into services to escape a missing index.
 12. Presenting a trade-off without numbers, or without saying what would change the choice.
 13. Copying kernel or GC flags from an article written for another version.
-14. Load testing with the right request rate but unrealistically small objects, lists and accounts.
-15. Moving a chatty application to a network with slower round trips without counting calls per request.
+14. Sizing a cache from the number of requests instead of the number of distinct hot items.
+15. Load testing with the right request rate but unrealistically small objects, lists and accounts.
+16. Moving a chatty application to a network with slower round trips without counting calls per request.
 
 ## Related skills
 

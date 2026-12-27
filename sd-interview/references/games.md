@@ -1,6 +1,6 @@
 # Games
 
-Designs: online chess (turn-based), a chess engine, a multiplayer card game, a real-time strategy or action game. Choose the network model from the genre first:
+Designs: online chess (turn-based), a chess engine, a multiplayer card game, a real-time strategy or action game, a leaderboard. Choose the network model from the genre first:
 
 | Genre | Model | Tolerable delay |
 |---|---|---|
@@ -115,4 +115,47 @@ Poker or a trading-card game. The new problem is *hidden information*.
 - *Transport.* TCP holds later packets when one is lost, and old positions are useless anyway. UDP with small redundancy (repeat the last few commands in each packet) hides a loss without a round trip.
 - *Matchmaking.* Balance skill, ping and waiting time; widen limits over time; keep parties together.
 
-**Bottlenecks and failures.** Process per match, so a crash ends one match only. Reconnect in lockstep means replaying the whole command log at high speed, so store snapshots. New-release peaks need warm servers in each region. Watch: turn delay p95, desyncs per 1,000 matches, abandon rate, wait time. **Follow-ups.** Spectating with delay, seasons and leaderboards (sorted sets), persistent worlds (spatial partitions with hand-over between servers). Browser version: [Real-time multiplayer in HTML5](http://buildnewgames.com/real-time-multiplayer/).
+**Bottlenecks and failures.** Process per match, so a crash ends one match only. Reconnect in lockstep means replaying the whole command log at high speed, so store snapshots. New-release peaks need warm servers in each region. Watch: turn delay p95, desyncs per 1,000 matches, abandon rate, wait time. **Follow-ups.** Spectating with delay, seasons and leaderboards (next section), persistent worlds (spatial partitions with hand-over between servers). Browser version: [Real-time multiplayer in HTML5](http://buildnewgames.com/real-time-multiplayer/).
+
+## Design a leaderboard
+
+**Scope.** Submit scores; show the top 10, my rank, and the players around me; daily, weekly and all-time boards; boards per region and among friends; past seasons. Quality: visible within a second or two; ranks near the top exact.
+
+**Estimates.** From the [leaderboard article](https://systemdesign.one/leaderboard-system-design/) (2023): 50M score updates a day, about 600/s; reads five times that, 3,000/s; 70M players. Its raw size is 32 B x 70M = 2.2 GB. One Redis node carries this load. Games peak hard after a release or at a season's end, so test at 10-20 times the average.
+
+> Source correction: 2.2 GB counts only ID and score. A sorted set also keeps a hash-table entry and a skip-list node per member, so plan for roughly 100 B or more each, 7 GB up (our estimate; measure with `MEMORY USAGE` on a sample).
+
+**Data model.**
+
+```
+score_events(event_id PK, player_id, match_id, points, at)          -- truth, SQL or log
+board:{game}:{scope}:{period}   sorted set  member = player_id, score    -- derived, rebuildable
+player:{id}                     hash        name, avatar
+```
+
+**API.** Scores come from the *game server*, not the player's device: `POST /internal/scores {event_id, player_id, match_id, points}`. Reads: `GET /v1/boards/{id}/top?limit=10`, `/players/{id}`, `/around/{id}?n=5`.
+
+**High-level design.** Game server -> durable event -> consumer updates the boards -> readers. Top 10 is the same for everyone: cache it for a second at the edge, or push changes over the platform in `live-interaction.md`.
+
+| Need | Command | Cost |
+|---|---|---|
+| Add points | `ZINCRBY board 25 p42` | O(log n) |
+| Top 10 | `ZRANGE board 0 9 REV WITHSCORES` | O(log n + 10) |
+| My rank | `ZREVRANK board p42` (0-based: add 1) | O(log n) |
+| Around me | rank r, then `ZRANGE board r-5 r+5 REV`, floor at 0 | O(log n + 11) |
+
+**Deep dives.**
+
+- *Is SQL enough?* Often. Keep one row per player and board with an index on `(board_id, score desc)`. Top 10 is instant. A rank is `1 + count(*) where score > mine`: cheap near the top, slow in the middle of millions of rows, because it walks the index. The article puts the comfortable limit near 100,000 concurrent players and quotes about 10 s for a rank over 10M rows, without giving a source. Above that, use the sorted set, and keep SQL as the truth.
+- *Idempotency.* A redelivered event must not add points twice, and `ZINCRBY` cannot tell. Record `event_id` first and increment only if it was new, both in one Lua script, or write absolute totals from the database with `ZADD`.
+- *Ties.* Redis orders equal scores by member name, which is arbitrary for players. For "first to reach it wins", pack time into the score: `points * 2^31 + (2^31 - 1 - seconds since season start)`. Scores are doubles, exact to 2^53, so 22 bits remain for points (about 4.1 million). `ZINCRBY` no longer fits; compute the new value in a script.
+- *Periods.* One key per day, week and season; each event updates all of them. Expire day keys after archiving the final order. A new period starts with an empty key, so there is no reset job. `ZUNIONSTORE` can add seven days into a week, but it is slow on large sets: run it on a replica or do it incrementally.
+- *Friends.* Do not keep a board per person. Read the friends' scores with `ZMSCORE` and sort 200 numbers in the app, or in the client. (The article intersects sets with `ZINTERSTORE`, which writes a temporary key and needs both keys on one cluster slot.)
+- *When one node is not enough.* First split by board, which is natural. For one giant board there are two ways. *By score range*: the top lives on one shard; rank = members in all higher shards + rank inside mine; a player whose score crosses a border must be removed from one and added to the other; ranges need rebalancing as scores inflate. *By player hash*: writes are even; top 10 is ten from each shard, merged; rank is the sum of `ZCOUNT` over all shards.
+- *Approximate rank.* Nobody checks whether they are 4,812,377th. Keep exact ranks for the top 100,000, and derive the rest from a histogram of scores: "top 12%".
+- *Cheating.* The server computes scores from match results. Bound points per match, compare with telemetry, hold suspicious entries for review, and show banned players a board that only they see.
+- *"You were overtaken" alerts.* Send only for friends or the top 100, or each update wakes thousands. Deduplicate with a key per (player, rival, day).
+
+> Source corrections. (1) The article's rank query counts `score >= mine`, so tied players are all placed too low; use `>` and add 1. It calls one rank lookup quadratic; one is linear, and only ranking everybody that way is quadratic. (2) For DynamoDB it suggests an index partitioned by player ID and sorted by score. Each partition then holds one player and nothing is sorted. Use `board_id#shard` as the partition key with a few shards, score as the sort key, and merge the shards' answers. (3) It says small sorted sets keep "only hashes"; they use a compact list (listpack). (4) A Bloom filter for "notify once" silently drops some alerts by false positives; a key with an expiry does not.
+
+**Bottlenecks and failures.** Redis lost: serve the cached top list, rebuild from events or totals (70M players at 100,000 `ZADD`/s takes 12 minutes, so keep a replica). A failover can lose the last writes: replay events from the last checkpoint. Season end: freeze the key, wait for late events, publish, then pay rewards from the frozen copy. **Follow-ups.** Team boards, several regions (one owner region per global board; regional boards stay local), percentile rewards, decay of old scores.

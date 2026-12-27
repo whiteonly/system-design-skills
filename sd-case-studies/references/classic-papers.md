@@ -206,6 +206,8 @@ Outside those companies [R]: HDFS copies GFS, HBase copies Bigtable, ZooKeeper p
 
 > Source correction: one source list labels this paper "DynamoDB, document-oriented". DynamoDB is a separate managed service. It uses a leader per partition with Multi-Paxos and conditional writes, and it does not hand conflicting versions to the client. Read [the DynamoDB paper, ATC 2022](https://www.usenix.org/conference/atc22/presentation/elhemali), whose abstract cites 89.2 million requests/s at peak on Prime Day 2021 [V].
 
+> Source corrections: a [2024 newsletter retelling](https://newsletter.systemdesign.one/p/amazon-dynamo-architecture) [S] is an easy first read and adds background: a clustered relational database had caused peak-season outages, and about 70% of operations needed only key-value access. On four points follow the paper: (1) one physical node owns *many* ring positions, not one position many servers; (2) R + W > N with a sloppy quorum does not promise the latest value; (3) version A precedes B if *no* counter is higher and at least one is lower, not only if all are lower; (4) nodes judge failure locally, while joins and removals are explicit commands, so gossip silence does not remove a node.
+
 **Transfer**: decide who resolves conflicts, and separate partitioning from placement. Porting was easy at Amazon because its applications already handled inconsistency; most teams cannot write a correct merge, which is why this design is rarer than its fame suggests [R].
 
 ## Spanner
@@ -229,6 +231,8 @@ Outside those companies [R]: HDFS copies GFS, HBase copies Bigtable, ZooKeeper p
 **Limits the paper states**: weak single-node speed on complex SQL; no automatic secondary indexes yet, so F1 built its own. It took over five years to reach this design, partly from realising late that users needed database features and not just replication.
 
 **Cost**: if locks are held for the whole commit, a row updated in sequence manages about 1 / 72 ms = 14 updates a second at F1's single-site average (derived). Avoid hot counters.
+
+> Source corrections: a [2024 newsletter version](https://newsletter.systemdesign.one/p/cloud-spanner-database) [S], free part only, has a follower ask the leader for the latest timestamp on every read. That resembles strong reads in today's managed Cloud Spanner [R]; in the paper a sufficiently recent replica can answer alone. It treats TrueTime as an accurate clock and, in that part, omits commit wait, which is what makes the order safe. "Snapshot isolation" there means lock-free snapshot reads; read-write transactions are serialisable, which is stronger than the isolation level of that name. The "4.77 billion users" headline is not explained and measures no database load.
 
 **Transfer**: bounded clock uncertainty can be bought with waiting, and an API that admits its uncertainty is safer than one that hides it. Their argument on transactions: let teams fix slow ones as they appear, instead of having everyone code around their absence. CockroachDB gets a similar result without special clocks by using hybrid clocks and retrying reads that fall in the uncertain window; its guarantee is slightly weaker [R]. AWS and others now offer tightly synchronised clocks [R].
 

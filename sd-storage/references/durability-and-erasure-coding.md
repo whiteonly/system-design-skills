@@ -108,6 +108,8 @@ Restricting placement to about 1,667 fixed triples drops the chance of any loss 
 
 **Software is a failure domain.** Roll out zone by zone, wait, keep the previous version readable, and keep a copy run by different code or in a different account for data you can't lose.
 
+**Review changes for durability.** AWS requires a written durability review before a change ships, with a threat model that lists what could lose data (2024 summary above). A light version for any storage team is one page: what new state exists, at which line a write counts as durable, what happens if the process dies on either side of it, which bug could delete good data, and how that would be noticed and undone.
+
 ## Repair and scrubbing
 
 Parallel rebuild is what makes large nodes safe. Restoring a 100 TB node to one replacement at 200 MB/s takes 5.8 days. Spread over 200 nodes at 50 MB/s each it takes 2.8 hours.
@@ -117,6 +119,8 @@ Parallel rebuild is what makes large nodes safe. Restoring a 100 TB node to one 
 - **Prioritise by remaining redundancy**: stripes one failure from loss go first, unthrottled.
 - **Throttle the rest** by bandwidth and by share of disk time.
 - **Reserve space.** At 90% full, losing a rack leaves nowhere to rebuild.
+- **Spread the reserve over all drives; keep no idle spares.** S3 leaves free space on every device ([March 2024 summary](https://newsletter.systemdesign.one/p/amazon-s3-durability) of AWS talks), so a lost drive is rebuilt by many writers at once. One spare is limited by its own speed: 20 TB at 200 MB/s takes 27.8 hours, while 1,000 drives giving 10 MB/s each finish in 33 minutes. Idle spares also fail unnoticed.
+- **Size repair to the measured failure rate.** The same summary describes a separate service that detects failures and scales the repair fleet with them, since heat or a power event can push the rate far above the yearly average. The figure to alert on is repair rate minus failure rate: once it is negative, redundancy is shrinking.
 - **Pause automatic repair when too much fails at once.** A network partition looks like mass node death; re-replicating it melts the cluster.
 
 ## Local reconstruction codes
@@ -131,8 +135,13 @@ Disks, controllers, RAM and NICs sometimes return wrong bytes with no error. Dri
 
 - Compute a checksum at the client and keep it with the **metadata**, not beside the data, so a lost write is detected too.
 - Verify on read, and after every encode, before deleting the replicas it replaces.
+- **Undo the write before acknowledging it.** S3 calls this bracketing (same 2024 summary): after splitting, encoding and transforming an object, run every step in reverse from the stored shards and compare with what the client sent, and only then return success. It catches bugs in your own encoder, which per-shard checksums cannot, because they would faithfully protect wrong bytes. The cost is a decode per write.
+- **Send the checksum in an HTTP trailer.** A header needs the hash before the first byte leaves, so the client reads the data twice. A trailer follows the body and allows one pass over a stream.
+- Budget for it: the summary puts S3 at about 4 billion checksum computations a second.
 - Scrub everything on a cycle. Reading 20 TB at 5 MB/s background takes 46 days; set the rate from the cycle you want.
 - CRC32C or CRC64 for transport and rot. SHA-256 or BLAKE3 when content identity or tampering matters.
+
+**Source corrections to the S3 summary.** It says TCP cannot detect flipped bits. TCP does carry a checksum, but only 16 bits, recomputed at every proxy, so corruption inside a machine passes; end-to-end checksums are needed for that reason. It says different objects never share a checksum: with 32 bits they can, so CRC detects accidents and does not identify content. And a delete marker does not delete a version. It is a new version that hides the older ones, while deleting a *named* version is permanent unless Object Lock prevents it.
 
 ## Choosing
 

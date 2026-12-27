@@ -1,6 +1,6 @@
-# Sources (37 links)
+# Sources (44 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-101
 
@@ -67,3 +67,21 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [Apple Pay security and privacy overview](https://support.apple.com/en-us/101554)
 - [Google Pay for Payments](https://developers.google.com/pay/api/android/overview)
 - [Apple Pay vs. Google Pay: How They Work](https://www.investopedia.com/articles/personal-finance/010215/apple-pay-vs-google-wallet-how-they-work.asp)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [How Apple Pay Handles 41 Million Transactions a Day Securely](https://newsletter.systemdesign.one/p/how-does-apple-pay-work)
+- [Designing a Payment Backend with Stripe Integration](https://newsletter.systemdesign.one/p/design-a-payment-system) (public part only)
+- [How Razorpay Scaled to Handle Flash Sales at 1500 Requests per Second](https://newsletter.systemdesign.one/p/payment-gateway-architecture)
+- [How Uber Payment System Handles 30 Million Transactions Per Day](https://newsletter.systemdesign.one/p/payment-system-design) (public part only)
+
+### System design fundamentals
+
+- [How Stock Exchange Works - Part 1](https://newsletter.systemdesign.one/p/stock-exchange-system-design) (public part only)
+- [How Stock Exchange Handles Concurrency at Scale - Part 2](https://newsletter.systemdesign.one/p/disruptor-pattern) (public part only)
+- [Design Stock Exchange: A Deep Dive - Part 3](https://newsletter.systemdesign.one/p/system-design-stock-exchange) (public part only)

@@ -128,6 +128,9 @@ Uber's hexagon grid on an icosahedron, 16 resolutions, aperture 7 (each step div
 - Every neighbour is at about the same distance, which suits movement, demand smoothing and heat maps. Squares have edge and corner neighbours.
 - `gridDisk(cell, k)` returns 1 + 3k(k+1) cells: 7 for k = 1, 19 for k = 2.
 - **Containment is approximate**: seven children do not tile the parent exactly. Do not use rolled-up H3 for legal boundaries.
+- **The parent is read off the ID** by dropping digits, with no geometry. So index at a fine resolution and aggregate to coarser ones in one bit operation.
+- **Compaction**: replace seven full siblings by their parent. A city becomes large cells inside and small ones along the edge, which shrinks fence and region tables.
+- Resolution 15, the finest, is about 1 m² per cell. The function for a disk of cells was called `kRing` before version 4.
 - Twelve pentagons per resolution, mostly in oceans; code must tolerate them.
 
 ## R-tree
@@ -188,6 +191,8 @@ rider request → cells in disk k → candidates → ETA from routing → match 
 - **Match on ETA, not distance**: a driver 300 m away across a river may be 15 minutes off. Take about 20 to 50 by distance, then call routing.
 - Assignment needs exclusivity: a short lease or compare-and-set on driver state.
 - Hot cells (stadium, airport): finer cells there, or split a cell's set by hash.
+- **Uber as described in [January 2024](https://newsletter.systemdesign.one/p/how-does-uber-find-nearby-drivers)** (free part only; 1 million requests/s in its title): H3 cell as shard key, candidates from the covering cells sorted by ETA. Raw positions go to Cassandra, which suits constant writes. Redis in front holds each driver's recent points, serves reads, and gives map matching the short run of points it needs; matched positions go to a separate Cassandra schema. The part to copy is keeping *raw* and *matched* tracks apart, so better matching can be rerun on old data. For a shard key choose a coarse resolution: fine cells send every search to many shards.
+
 - **Adaptive reporting**: faster when moving or on a trip, slower when parked. Saves battery and load.
 - **Nearby friends** differs: push updates only to online friends through pub/sub channels per user, compute distance at the receiver's server, and drop far ones.
 

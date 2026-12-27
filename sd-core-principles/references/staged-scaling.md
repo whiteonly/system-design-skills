@@ -43,6 +43,11 @@ In order:
 
 Moving reads away leaves the primary more room for writes, but each replica still replays **every** write.
 
+**Source corrections** to a [pattern overview (2026)](https://newsletter.systemdesign.one/p/system-design-patterns) that recommends the same order (tune, cache, replicas, then shards):
+- It says every uncached read touches the disk and locks tables. In databases with row versions (Postgres, MySQL InnoDB) plain reads do not block writes, and hot pages come from memory. A cache saves CPU, connections and repeated computation.
+- "Memory is 100x faster than disk" is not what the user gets. Memory against NVMe is nearer 1,000x per access, yet a cache call of 0.2-1 ms replaces an indexed read of 0.3-2 ms. The large wins come from caching *expensive* results.
+- Moving data between shards does not have to mean downtime: copy, follow the changes, verify, switch.
+
 Trigger: primary busy with *writes* or storage growth after the above.
 
 ### Stage 4: take work out of the request

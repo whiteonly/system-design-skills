@@ -88,14 +88,14 @@ Read only what the question needs.
 
 | File | Read it when |
 |---|---|
-| [threat-modelling.md](references/threat-modelling.md) | Starting or reviewing a design, "is this secure?", attack types by layer, full design checklist |
+| [threat-modelling.md](references/threat-modelling.md) | Starting or reviewing a design, "is this secure?", attack surface inventory, attack types by layer, full design checklist |
 | [authentication.md](references/authentication.md) | Cookies, sessions, password storage, TOTP, passkeys, recovery, password managers, login abuse |
 | [tokens.md](references/tokens.md) | JWT, PASETO, opaque tokens, revocation, key rotation, identity propagation between services |
 | [oauth-oidc.md](references/oauth-oidc.md) | OAuth flows, PKCE, scopes, refresh tokens, OIDC login, building or integrating an authorization server |
 | [sso-saml.md](references/sso-saml.md) | Enterprise SSO, SAML, SCIM, multi-tenant federation, logout, IdP outage |
 | [authorization.md](references/authorization.md) | Permission models, policy engines, Zanzibar, caching decisions, tenant isolation, cloud IAM least privilege, expiry of unused access |
 | [tls-pki.md](references/tls-pki.md) | HTTPS, handshake, certificates and expiry, mTLS, interception, post-quantum |
-| [cryptography-keys.md](references/cryptography-keys.md) | Encryption, signatures, envelope encryption, KMS, customer-held keys, rotation, secrets management |
+| [cryptography-keys.md](references/cryptography-keys.md) | Encryption, signatures, envelope encryption, KMS, customer-held keys, rotation, secrets management, running Vault |
 | [sensitive-data.md](references/sensitive-data.md) | PII classification, tokenization, masking, anonymisation, retention, erasure |
 | [web-risks.md](references/web-risks.md) | XSS, injection, CSRF, SSRF, broken access control, headers, uploads, abuse |
 | [network-security.md](references/network-security.md) | Firewalls, VPN types, SSH, DDoS, segmentation, zero trust |

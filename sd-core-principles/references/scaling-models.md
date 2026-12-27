@@ -74,6 +74,16 @@ Our sum over three years: about $115,000 against $248,000. Scaling out is still 
 
 The first two rows fail differently: a centralised component caps *throughput*, a slow one sets a floor under *response time*. Adding web servers fixes neither. Microsoft's [scale-out guidance](https://docs.microsoft.com/en-us/azure/architecture/guide/design-principles/scale-out) (2024) adds two moves: split workloads whose load curves differ (a spiky public site and a steady admin site should not share a scaling unit), and let consumers control their own intake through a queue so only the overloaded part grows.
 
+**What nodes share decides how far they scale.** In a [shared-nothing design](https://newsletter.systemdesign.one/p/scalability-patterns-system-design) each node has its own compute, memory and storage. The general picture (the table is ours):
+
+| Nodes share | Example | Adding a node | Weak point |
+|---|---|---|---|
+| Memory | Threads in one machine | Bigger machine only | Locks, memory bandwidth |
+| Storage | Several database heads over one volume; cloud warehouses over object storage | Quick, no data to move | The storage layer, and caches that must agree |
+| Nothing | Sharded database, Kafka, Cassandra | Data must move first | Skew, cross-node queries, rebalancing |
+
+Check for hidden sharing: ten "independent" shards with one configuration service, one NAT gateway or one deploy pipeline still fail together. Modules in one process are the same case: clear boundaries help people change code separately, but do not give separate scaling or failure isolation.
+
 Skew deserves a formula. With N shards and one key taking share `h` of traffic, cluster throughput cannot exceed `capacity_of_one_shard / h`. If one key is 5% of traffic, more than 20 shards gives nothing more for that workload.
 
 Full mesh: N app instances each holding P connections to M shards gives N·P·M connections. 200 × 10 × 16 = 32,000 connections in total, 2,000 per shard. This is why a proxy or pooler appears at scale. Each pool looks sensible on its own host, so the total goes unnoticed; a former Orbitz architect listed exactly this among his [scalability worst practices](https://www.infoq.com/articles/scalability-worst-practices) (2008). Whenever you add instances, recompute `instances × pool size` against the server's limit, and shrink the pools if needed.

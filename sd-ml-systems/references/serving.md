@@ -2,7 +2,7 @@
 
 Contents: Choosing a mode · Online architecture · Capacity · Batching on accelerators · Making models faster · Vector search · Edge · Low confidence and fallback · Release and rollback · Cost · Monitoring and failures
 
-LLM serving has its own section in [LLM internals](llm-internals.md).
+LLM serving, multi-GPU inference and token cost are in [LLM internals](llm-internals.md).
 
 ## Choosing a mode
 

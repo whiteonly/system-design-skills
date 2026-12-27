@@ -1,6 +1,6 @@
 # Git, versioning and code review
 
-Contents: Git's model · The four locations · Commands · Merge or rebase · Branching · Recovery · Git at scale · Git and GitHub · Version numbers · Code review · Ownership
+Contents: Git's model · The four locations · Commands · Merge or rebase · Branching · Stacked changes · Recovery · Git at scale · Git and GitHub · Version numbers · Code review · Ownership
 
 ## How Git works inside
 
@@ -28,8 +28,12 @@ The stash is a fifth place people forget, and it is a poor home for work older t
 | Goal | Command |
 |---|---|
 | Start | `git init`, `git clone URL` |
-| Inspect | `git status -sb`, `git diff`, `git diff --staged`, `git log --oneline --graph --all` |
+| Inspect | `git status -sb`, `git log --oneline --graph --all`, `git show SHA` |
+| See changes | `git diff` (unstaged only), `git diff --staged` (staged only), `git diff HEAD` (both) |
 | Stage part of a file | `git add -p` |
+| Stage everything, from any folder | `git add -A` or `git add :/` |
+| Park work, new files included | `git stash -u`; `git stash apply` keeps the stash, `pop` drops it |
+| Mark a release | `git tag -a v1.4.0`, then `git push origin v1.4.0` |
 | Commit | `git commit`, `git commit --amend` (unpushed only) |
 | Branch | `git switch -c name`, `git branch -d name` |
 | Combine | `git merge name`, `git rebase main`, `git cherry-pick SHA` |
@@ -40,6 +44,16 @@ The stash is a fifth place people forget, and it is a poor home for work older t
 | Find a breaking commit | `git bisect run ./test.sh`: 1,000 commits need about 10 steps |
 
 `switch` and `restore` (2.23+) split the overloaded `checkout`.
+
+**Traps that cost people work** (several from a [21-command overview](https://newsletter.systemdesign.one/p/commands-in-git), 2025):
+- A plain `git stash` leaves untracked files behind; a later `git clean` then deletes the only copy.
+- `git add .` covers the current folder downwards, not the whole repository. `git add *` is expanded by the shell, so it normally misses dotfiles.
+- Tags are not part of a normal push. A release job triggered by a tag stays silent until you push the tag.
+- `git bisect` leaves you on a detached `HEAD`; finish with `git bisect reset`. A commit made there belongs to no branch.
+- Cherry-picking copies a commit under a new id, so later merges can meet the same change twice. `git cherry-pick -x` records the origin.
+- `blame` shows who touched the line last, often a formatter. Read the commit behind it before asking anyone.
+
+**Source corrections**: the overview recommends `git add :` to stage from the repository root. Tried on Git 2.54 from a subfolder, that staged only the subfolder; the form that works is `:/`. It also warns that `pull` may overwrite uncommitted edits. Git normally refuses such a merge and stops; `reset --hard` and `restore` are the commands that discard silently.
 
 `reset` in one line each: `--soft` moves the branch; `--mixed` (default) also resets the index; `--hard` also overwrites files, and uncommitted work there is gone.
 
@@ -65,6 +79,32 @@ A clean merge is not a correct one: two PRs can each pass CI and break together 
 ## Branching model
 
 Default to **trunk-based**: branches live a day or two, unfinished work hides behind flags, main is always releasable. Git-flow with long-lived `develop` and release branches fits shipped, versioned products supporting several releases. Delayed integration grows conflicts faster than linearly, and it hurts lead time.
+
+## Stacked changes
+
+A stack is a chain of small changes, each based on the one below and each reviewed separately. It answers one problem: the next step depends on work still waiting for review. The [stacked-diffs explainer](https://newsletter.systemdesign.one/p/stacked-diffs) (2025, sponsored by the vendor of a stacking tool) splits a 1,000-line feature into 500 lines of scaffolding, 350 of logic and 150 of edge cases, all in review at once.
+
+The unit differs by tool. Gerrit and Phabricator-style review treat one commit as one review. GitHub reviews a branch, so each layer is a branch whose pull request targets the branch below it.
+
+```bash
+git switch -c api main          # layer 1; commit, open PR into main
+git switch -c logic api         # layer 2; PR into api
+git switch -c edges logic       # layer 3; PR into logic
+# main moved: from the top branch, rebase everything and move the lower branch names too (Git 2.38+)
+git rebase --update-refs main
+# 'api' was squash-merged: from the top, replay only what is above its old tip
+git rebase --update-refs --onto main api
+```
+
+Rules:
+- Every layer builds and passes tests alone, because main may stop at any of them. Hide unfinished behaviour behind a flag.
+- Land from the bottom up. A layer that is approved early still waits for everything beneath it.
+- Squash merging is the usual surprise: main gets a new commit id, so the next layer still carries the old commits and shows them again or conflicts. Use `--onto` as above, or a tool that does it.
+- Pushing a rebased layer rewrites it. Use `--force-with-lease` and do not share those branches.
+- Order layers so the riskiest *decision* (schema, interface) sits at the bottom, reviewed first. A redesign there forces rework of all layers above.
+- Keep tests with the behaviour they prove. The explainer suggests tests may go in a separate change; that leaves a layer that merges unproven.
+
+Use it for dependent work, wide renames by component, and large generated changes. Skip it when changes are independent (open separate PRs from main) or when reviews already come back within hours. A stack over about five layers usually means that review is too slow or the design is unsettled.
 
 ## Recovery recipes
 
@@ -124,7 +164,8 @@ LINE quotes 70-90% of defects found inside these limits. Treat that as one compa
 Lines are a proxy. [Medium](https://medium.engineering/code-reviews-at-medium-bed2c0dce13a) (2019) counts *concepts*: a rename across 40 files is one small change, while 80 lines mixing a refactor with new behaviour are two.
 
 ### Author
-- Keep under ~200-400 changed lines. Split refactor from behaviour. Stack dependent changes.
+- Keep under ~200-400 changed lines. Split refactor from behaviour. Stack dependent changes (see "Stacked changes").
+- Ask for review only once build and tests are green, and tag as few people as possible. If you need several, say what each should check, or each waits for the others.
 - Description: problem, approach, alternatives rejected, risk and rollback, how tested, screenshots.
 - Review your own diff first and leave comments where a reviewer would ask "why?". Netlify reckons one round trip can cost up to two working days in a remote team, so this is the cheapest speed-up. If the comment would help future readers, put it in the code.
 - Ask for a look at the approach *before* the details are built; a design flaw found in the final diff gets patched around.
@@ -139,7 +180,15 @@ Lines are a proxy. [Medium](https://medium.engineering/code-reviews-at-medium-be
 6. Tests that would fail if the code were wrong.
 7. Names and clarity. Style belongs to the formatter.
 
-Approve once it clearly improves the codebase, even if imperfect. Critique code, not people: assume there was a reason and ask an open question. After two rounds of disagreement, talk.
+Approve once it clearly improves the codebase, even if imperfect. Critique code, not people: assume there was a reason and ask an open question. After two rounds of disagreement, talk. Write the outcome back into the thread, and if it settles a general point, into the style guide so it is not argued twice.
+
+Working habits worth adopting from two newsletter round-ups ([scaling reviews](https://newsletter.systemdesign.one/p/how-to-do-code-review) and [42 review tips](https://newsletter.systemdesign.one/p/code-review-best-practices), both 2025 and both sponsored by an AI review vendor, so weigh their tool advice accordingly):
+- **Go in layers**: design first, details second. Line comments on code that should not exist waste both sides.
+- **Compare with the requirement**, not only with the diff: missing acceptance criteria do not show up in changed lines.
+- **Stay in scope.** An old problem you notice nearby becomes a ticket, not a condition for this merge.
+- **Give reviewing a fixed slot each day.** They use 24 hours as the outer limit for a reply; treat that as the ceiling and hours as the goal.
+- **Scale approvals to risk**: one approval normally, two for critical paths, and an agreed third person (tech lead, architect) to break a tie.
+- Run complex or critical changes locally; say what is good as well as what is wrong; check whether docs changed with the API.
 
 **Label severity**, because "nit" alone leaves everything else ambiguous. [Netlify's feedback ladder](https://www.netlify.com/blog/2020/03/05/feedback-ladders-how-we-encode-code-reviews-at-netlify/) (2020) prefixes each comment with one of five levels. The useful part is that each level states *who must do what*:
 
@@ -166,7 +215,7 @@ Plain words (`blocking:`, `later:`, `suggestion:`, `nit:`) work as well. Two lev
 
 Track time to first review, time to merge, PR size and share merged without comment. Use for team trends, never individual ranking. Slow spots often point past the process: an understaffed team, an architecture that sends every change to one group, or a conflict between two people (LinkedIn).
 
-**Making it stick.** Review competes with everyone's own deadline, so reward it. LinkedIn made taking part mandatory and weighs both authoring and reviewing in promotions; that is a judgement on quality of participation, not a count. LINE taught unit testing and refactoring in workshops first, then showed trends for coverage and for pull request size against time to merge, and had a bot comment on each commit with new violations and coverage. Its coverage rule is a sound one: a drop is allowed if the author explains it and the team agrees. Skip LINE's side-by-side comparison of teams on a public screen, which invites gaming.
+**Making it stick.** Review competes with everyone's own deadline, so reward it. LinkedIn made taking part mandatory and weighs both authoring and reviewing in promotions; that is a judgement on quality of participation, not a count. The 42-tips article argues the opposite: keep reviews out of performance evaluation, because people review honestly only when they feel safe. The two fit together if you credit *taking part and helping* and never score the comments or defects found in someone's code. LINE taught unit testing and refactoring in workshops first, then showed trends for coverage and for pull request size against time to merge, and had a bot comment on each commit with new violations and coverage. Its coverage rule is a sound one: a drop is allowed if the author explains it and the team agrees. Skip LINE's side-by-side comparison of teams on a public screen, which invites gaming.
 
 Automated reviewers are useful for a first pass; keep a human accountable for design and risk.
 

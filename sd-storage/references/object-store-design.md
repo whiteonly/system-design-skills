@@ -50,6 +50,12 @@ index:        object id -> (volume, offset, size)         rebuildable by scannin
 
 Index memory: 1 billion objects on a node at ~40 bytes is 40 GB, so keep it in an embedded LSM or hash index on NVMe when objects are tiny.
 
+S3's own node layer follows this idea. An [October 2024 overview](https://newsletter.systemdesign.one/p/s3-architecture) (free part only) names ShardStore, a relative of the LSM tree, on mechanical disks, with object metadata in a separate cached key-value store and about 100 million requests a second in total. The twist, from the SOSP 2021 paper listed at the end (recalled), is that object data lives in append-only chunks *outside* the tree, so compacting the index does not rewrite the data.
+
+**Why spread an object over many disks.** A drive does roughly 120 random reads a second whatever its size: 30 per TB at 4 TB, 5 per TB at 24 TB. Placing shards of each object on different drives, and each drive's shards among many customers, averages out hot objects and lets a large read use many arms: 1 GB at 200 MB/s takes 5 s from one drive and 0.5 s from ten. For small objects do the opposite and keep each whole in one shard, as the sizing table below shows.
+
+**Source correction.** The overview says a large disk has the same throughput as a small one. That holds for random reads. Sequential bandwidth does rise with density, only much more slowly than capacity.
+
 Lifecycle of a volume: **open** (replicated 3x, taking appends), **sealed** (immutable), **encoded** (converted to 8+4 and spread, replicas dropped after verification), **compacted** when enough is deleted. Compaction cost at live fraction `u`: copy `u` to free `1-u`. At 50% live you write 1 byte per byte freed; at 80% live, 4. A trigger near 50-70% live balances space against IO.
 
 LinkedIn's immutable store is presented in [Ambry](https://www.usenix.org/conference/srecon17americas/program/presentation/shenoy) (not opened).
@@ -101,7 +107,7 @@ Range partitioning with automatic splitting is what S3's documented per-prefix s
 
 Paginate with a continuation token holding the last key returned, never an offset. `delimiter=/` rolls keys up into common prefixes: after emitting `photos/`, seek straight to `photos0` (the next byte after `/`) instead of scanning everything under it.
 
-**Consistency.** Strong read-after-write follows if metadata commits go through one leader or consensus group per range (`sd-consistency-transactions`) and caches are invalidated or validated on read. S3 moved from eventual to strong consistency for all PUT, DELETE and LIST operations in December 2020.
+**Consistency.** Strong read-after-write follows if metadata commits go through one leader or consensus group per range (`sd-consistency-transactions`) and caches are invalidated or validated on read. S3 moved from eventual to strong consistency for all PUT, DELETE and LIST operations in December 2020. A [2025 article](https://newsletter.systemdesign.one/p/s3-strong-consistency) (public part) describes how the metadata cache stays usable: a small in-memory *witness* knows the latest version of each object, a read checks its cached entry against it, and only a stale entry goes to the metadata store. The mechanism and its failure rules are in `sd-consistency-transactions`, `consistency-models.md`.
 
 **Versioning.** Insert a new version row instead of replacing. Delete inserts a delete marker. A GET without a version reads the newest row and returns 404 if it's a marker.
 

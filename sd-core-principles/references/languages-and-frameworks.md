@@ -6,6 +6,8 @@ Compute it. If a request takes 60 ms, of which 50 ms is waiting for databases an
 
 Fleet arithmetic: 20,000 rps × 10 ms CPU ÷ 60% = 333 cores. At 2 ms: 67 cores. Compare the difference in yearly cost with the engineer-years of a rewrite.
 
+"Compiled or interpreted" is a poor way to compare. A [computer science overview (2026)](https://newsletter.systemdesign.one/p/computer-science-101) sorts Python, JavaScript and Ruby as interpreted: source is read and executed directly. **Source correction:** the common engines first compile to bytecode, and V8 and Ruby's YJIT produce machine code while running. What matters in design is *when* the translation happens. Ahead of time (Go, Rust, C++): quick start, a build per platform. While running (JVM, V8): slow first seconds, then fast, so warm up before taking traffic. Details are in `sd-engineering-practice`.
+
 ## Choosing
 
 Weigh, in this order: what the team can operate at 3 a.m.; library and SDK maturity for the domain; hiring; concurrency model against workload; CPU efficiency and tail; startup time and footprint.

@@ -22,6 +22,27 @@ Published ports insert firewall rules ahead of the host's own chains, so `-p 543
 
 Access to the Docker socket is root on the host. Never mount it into a workload container.
 
+A remote daemon is possible, since the CLI only sends API calls. Use `docker context` over SSH; an API open on plain TCP gives root on that host to anyone who can reach it.
+
+### What each namespace hides, and what goes wrong
+
+| Namespace | Private to the container | Seen in practice |
+|---|---|---|
+| pid | Process numbers; the first process is PID 1 | PID 1 gets no default signal handling and must reap orphans: ignored SIGTERM, zombies |
+| net | Interfaces, addresses, routes, ports | Many containers can each listen on port 80; `localhost` is the container, not the host |
+| mnt | Mount table and root filesystem | A file "exists on the host" but not inside; bind mounts cross the border on purpose |
+| uts | Host name | Logs show the container ID as host unless you set a name |
+| ipc | Shared memory and semaphores | Programs that share memory must share this namespace; the default `/dev/shm` is only 64 MB, which breaks browsers and some databases |
+| user | User and group numbers | Off by default in Docker, so UID 0 inside is UID 0 outside, though with fewer capabilities. Turned on, root maps to an unprivileged user, the basis of rootless containers |
+| cgroup | View of the cgroup tree | Tools see their own limits as the root |
+| time | Monotonic and boot clocks | Rare; checkpoint and restore. The wall clock is always shared |
+
+The table extends a [deep dive from June 2026](https://newsletter.systemdesign.one/p/how-do-docker-containers-work) (free part only), which explains the first six. Namespaces control what a process *sees*; cgroups what it may *use*; capabilities and seccomp what it may *do*. All three are needed.
+
+Debugging uses the same border. `lsns -p <pid>` lists a process's namespaces, and `nsenter -t <pid> -n ss -ltnp` runs the *host's* tools in the container's network, which helps with images that have no shell.
+
+> **Source corrections.** (1) The deep dive counts six namespaces; Linux has eight, and current runtimes also use the cgroup one. (2) It says containers survive a daemon restart. The shim makes that possible, but stock Docker stops them unless `live-restore` is on. (3) One shim per container is the Docker case; under Kubernetes the containerd shim normally serves a whole pod.
+
 ## Core objects
 
 | Object | What it really is | Trap |

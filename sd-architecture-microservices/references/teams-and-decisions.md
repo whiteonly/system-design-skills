@@ -29,6 +29,15 @@ Two companies describe the same principle: keep *running* a service apart from *
 - **Medium** ([2018](https://medium.engineering/microservice-architecture-at-medium-9c33805eb74f)): a service states its port and its build, test and start commands; the platform tool does the rest. Dashboards, alerts and log search appear for every service without asking. If each team builds its own, the data exists but cannot be joined during an incident.
 - **Snap** ([2020](https://eng.snap.com/monolith-to-multicloud-microservices-snap-service-mesh)): the design goal was that an intern could have a production-ready service up by lunch. Provisioning, pipelines and network settings expose a handful of fields and fix everything else.
 
+**Generate what must be uniform.** A [short piece from 2025](https://newsletter.systemdesign.one/p/how-to-scale-microservices) (told as a story about an unnamed start-up, without figures) argues that automation, not more people, is what lets the number of services grow. Three things are produced from definitions instead of by hand:
+- *Servers* from infrastructure code.
+- *APIs*: definitions live as JSON in one Git repository, separate from the services. A linter checks paths and names, a tag marks each version, and clients and server stubs are generated, so services in different languages look alike.
+- *Databases*: one per service, with database names, tables and the first indexes created by the same tool.
+
+The central API repository is the part worth copying: all contract changes become visible in one review stream, and a compatibility check can block breaking ones ([testing-and-contracts.md](testing-and-contracts.md)). Two limits. Generated code that people edit by hand can never be regenerated, so keep it in its own folder. And a generator owned by nobody becomes the shared library that all teams wait for.
+
+Source correction: the piece returns HTTP 422 from the health endpoint of an unhealthy service. Balancers treat any code outside the success range as unhealthy, so it works, but 4xx says that the *caller* made a mistake, and dashboards and proxies count it that way. Return 503.
+
 The shared lesson is to be opinionated: few options, strong defaults. Limit languages as well, since each one multiplies libraries, templates and on-call knowledge.
 
 ### Ownership models across boundaries

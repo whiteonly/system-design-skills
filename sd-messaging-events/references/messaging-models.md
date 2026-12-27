@@ -17,6 +17,17 @@ A queue does not add capacity. If average arrival rate exceeds average service r
 
 Costs: the caller no longer learns about failure, reads after writes become stale, duplicates and reordering appear, and debugging needs a correlation ID that crosses the broker.
 
+**One line or many?** A supermarket is a fair picture of a queue ([January 2026 introduction](https://newsletter.systemdesign.one/p/what-is-a-message-queue), free part only): the line absorbs the rush, "next!" is the acknowledgement, and the express lane is a priority queue. The picture also shows a choice that matters more than it seems. A line per cashier is a partitioned log; one line feeding all cashiers is a shared work queue. With random arrivals and service times and 80% utilisation:
+
+| Layout | Average wait before service starts |
+|---|---|
+| 4 workers, a separate line each | 4.0 × the service time |
+| 4 workers, one shared line | 0.75 × the service time |
+
+In the shared line no worker is idle while a message waits. Separate lines buy order per key and cheap brokers, and pay with waiting time, most of all when job sizes vary. So for independent jobs of uneven length prefer a shared queue (SQS, RabbitMQ, Kafka share groups).
+
+Source corrections: the introduction defines latency as the time to process one customer. That is *service time*. What users feel is waiting plus service, and near saturation waiting is most of it, so faster code alone may not help. A FIFO queue with several workers also guarantees only the order of *starting*, not of finishing.
+
 Even a broker vendor's [introduction to queues](https://www.cloudamqp.com/blog/what-is-message-queuing.html) (updated 2026) says to call directly when a user is waiting for a price or a login, and that a database is enough for a handful of jobs a day. Its signs that a queue is due: one slow service drags others down, traffic is bursty, or you keep hand-writing retry logic.
 
 Stay synchronous when the caller needs the answer to continue, the work takes a few milliseconds, or the only motive is "decoupling" between two components owned by one team and deployed together. An intermediate choice is a synchronous commit of the intent (insert the order row) with asynchronous side effects (email, search index).

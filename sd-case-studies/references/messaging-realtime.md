@@ -2,7 +2,7 @@
 
 Tags: [V] opened and checked December 2026, [S] secondary, [R] recalled.
 
-Contents: Discord, Slack (message path, start-up and edge cache, shared channels), WhatsApp, Telegram, Push notification systems, Netflix push, LinkedIn presence, Messenger at New Year, Riot chat, LINE stickers, Mailbox launch, Others, Comparison
+Contents: Discord, Slack (message path, start-up and edge cache, shared channels, history paging and sizing), WhatsApp, WeChat, Telegram, Push notification systems, Netflix push, LinkedIn presence, Messenger at New Year, Riot chat, LINE stickers, Mailbox launch, Hotstar emoji stream, Canva connections, Google Docs concurrency, Others, Comparison
 
 ## Discord: message storage
 
@@ -122,6 +122,33 @@ Each side's row can override the name, topic and purpose, so two companies see o
 
 **Lesson**: a tenant shard key is also a product assumption. Before choosing it, ask whether two tenants will ever need to own one object together.
 
+## Slack: history paging, retries and a sizing exercise
+
+Source: [Slack Architecture, May 2023](https://systemdesign.one/slack-architecture/) [S], an interview-style design assembled from Slack's posts and talks. It mixes what Slack does with what the author proposes, so take real behaviour from the sections above and use this one for design choices.
+
+**Paging history.** Page numbers fail for chat: the database reads and discards every skipped row, and new messages shift the pages, so readers see repeats or gaps. Use a cursor instead. Ask for one row more than the screen needs; the extra row tells you whether another page exists and where it starts. Encode the cursor so clients treat it as opaque, which lets you change its content later. The price is no "jump to page 7".
+
+```sql
+-- stable even when two messages share a timestamp
+SELECT * FROM messages
+WHERE channel_id = :ch AND (created_at, id) <= (:cur_ts, :cur_id)
+ORDER BY created_at DESC, id DESC
+LIMIT :page_size + 1;
+```
+
+> Source correction: the article compares on `created_at` alone. Equal timestamps then break paging, so add a unique tiebreaker.
+
+**Sending over HTTP, receiving over the socket.** A phone can answer from a notification without opening a socket first, and a send gets an ordinary status code and retry.
+
+**Sizing, with the article's assumptions**: 10 million daily users x 100 messages = 1 billion messages a day, about 11,600/s. At 100 bytes each that is 100 GB a day, or 150 TB in five years of 300 busy days, before replicas. Two limits of this estimate:
+
+- It averages over 24 hours, although the article says use concentrates in office hours. If all of it fell within 8 hours, the rate would be about 34,700/s.
+- Its 12 MB/s of egress counts history reads only. Live delivery multiplies each message by the online members of its channel, and presence comes on top.
+
+> Source correction: the article wants the client to spot duplicates by a random token and the server not to deduplicate, because someone may send the same text twice on purpose. Comparing text would indeed be wrong, but the token solves that. Create it once per send, reuse it on retry, and let the server reject a repeat. Otherwise a retried send is stored twice.
+
+> Source correction: it places channels on gateway servers by consistent hash. In Slack's own 2023 post the hash ring belongs to the *channel* servers; gateways hold sockets. It also recommends logical clocks for order. When one server owns a channel, a per-channel sequence number is simpler and gives a total order.
+
 ## WhatsApp: connections per server
 
 Source: [High Scalability, February 2014](http://highscalability.com/blog/2014/2/26/the-whatsapp-architecture-facebook-bought-for-19-billion.html) [V]. It mixes 2014 totals with a 2012 talk on tuning, and warns that the overall architecture is only partly known.
@@ -147,11 +174,29 @@ Fixes were in the scheduler, timers, the time-of-day lock, the memory allocator 
 
 **Hand-off model** [V]: the server queues a message until the recipient's client fetches it, tells the sender, and wipes it. Media goes to an HTTP server and only a link with a thumbnail passes through chat. This keeps server storage small. It suits one-to-one messaging with history on the device, not a searchable team archive.
 
+**Restraint as a scaling tool** ([newsletter retelling, 2023](https://newsletter.systemdesign.one/p/whatsapp-engineering) [S]): no advertising platform and no social network, an existing chat server as the base, and push left to outside services. Erlang's hot code loading let them deploy without a restart, which matters more as each host holds more connections. They grew both ways: bigger hosts and more of them.
+
+> Source correction: that article calls the 450 million *daily* users. The February 2014 figure was monthly active users [R].
+
 **Headroom**: a football match raised outbound messages 35% exactly at the daily peak. Few servers was a goal, but so was deliberate spare capacity.
 
 **What transfers**: few parts, one job, per-second metrics, copied production traffic, start from an existing server (ejabberd) and replace parts. **What does not**: a custom VM patch set, or Erlang by itself; the same article says Facebook's own chat left Erlang because it was hard to hire for. Later servers often held fewer connections because per-user work grew [R]. Losing a 2-million-connection host also means 2 million reconnects, so blast radius limits density before hardware does.
 
 > Source note: the article once gives the starting load as 200 connections per server. Its other passages say 200,000.
+
+## WeChat: store, notify, fetch
+
+Source: [newsletter overview, October 2023](https://newsletter.systemdesign.one/p/chat-application-architecture) [S], based on a Chinese-language InfoQ article. The author says much is still unknown. Growth: from 491 concurrent users in 2011 to over 400 million.
+
+- **Delivery**: the server stores the message, notifies the receiver, and the receiver fetches it. The notification carries no promise, so a lost one costs delay and not a message.
+- **Groups are capped at 500 members**, and slow group delivery runs through a queue. Each member has a last-read position, so "unread" is a comparison and not a copy per message. The cap is a product decision that bounds fan-out.
+- **Three layers**: access (connections), logic (modules split by function *and importance*, deployed separately), storage.
+- **Storage path**: MySQL for accounts and messages, a key-value store for contacts and read positions. Replica lag and single points of failure remained a problem, so a quorum-based layer (KVSvr) was added over both.
+- **Regions**: traffic from China goes to Shanghai, other users to sites abroad, and data is copied asynchronously. Most operations then never need agreement between regions. The exception is creating a globally unique account ID, which is coordinated.
+
+**Transfer**: give each user a home region, then list the few operations that need a global answer. **Does not transfer** when many records are edited by people from different regions.
+
+> Source correction: the article's 1.67 billion monthly users is above what Tencent reported for that period, about 1.3 billion [R]. Its reference for "SDB" points to an open-source project that belongs to a reverse-engineering tool and is probably unrelated [R], so do not infer the store's properties from it.
 
 ## Is Telegram secure?
 
@@ -288,6 +333,57 @@ Source: [High Scalability, June 2013](http://highscalability.com/blog/2013/6/18/
 A mail app reached 1 million users in six weeks with about 14 people, and over 100 million messages a day by April 2013. New users joined through a reservation queue, so load rose at a rate the team chose. A video before launch had shown demand, and an IMAP prototype under production-like load found faults that would have been hard to fix live. Problems still appeared after launch.
 
 **Transfer**: admission control works for sign-ups as well as requests. It fits when each user brings heavy background work. It does not fit a product that is useless until friends have joined.
+
+## Hotstar: five billion emojis
+
+Source: [newsletter retelling, February 2024](https://newsletter.systemdesign.one/p/hotstar-architecture) [S]. During the 2019 Cricket World Cup, 55 million viewers sent over 5 billion emojis to a shared live mood display.
+
+```text
+client ─HTTP─► Go API ─buffer, batch─► Kafka ─► Spark (counts per few seconds) ─► Kafka
+       ◄─MQTT─ subscriber nodes ◄─ publish node per cluster ◄─ Python consumers
+```
+
+- **Aggregate before fan-out.** No viewer needs each emoji, only the mix. Input grows with viewers; output is one small summary per interval, however many people send.
+- **Acknowledge from memory.** The API replies once the event is in a local buffer and writes to Kafka in batches. A crash loses the buffer. That is right for emojis and wrong for payments.
+- **Broker clusters have a ceiling.** One EMQX node held 250,000 connections, but growing the cluster past about 2 million became difficult, because its shared state store was built for few machines. The fix was many independent clusters. A small service in each copies messages from one main publisher to the local publish node ("reverse bridge"), and the number of subscriber nodes scales automatically.
+
+**Transfer**: when a clustered broker reaches its limit, replicate the *stream* to separate clusters instead of enlarging the membership. It works because every client gets the same data. It does not work for private messages, which must find one user's cluster. The main publisher is also a single point to protect.
+
+> Source correction: the article says Spark with Kafka guarantees that each emoji is processed once. Spark's checkpoints give that for its own state, but its Kafka output is at least once [R], and the client and API can lose or repeat events earlier. The display does not need exact counts.
+
+## Canva: many streams on few connections
+
+Source: [newsletter retelling, February 2024](https://newsletter.systemdesign.one/p/rsocket) [S]. 135 million monthly users in the title; no latency or cost results are given.
+
+Browsers connect to a WebSocket gateway. Between the gateway and the Java back ends, Canva uses **RSocket**, a binary application protocol over TCP, WebSocket or Aeron. One connection carries many logical streams, so the number of connections stays low. Streams go to the least-loaded back end, because connections live long and round robin would drift out of balance.
+
+What the protocol adds over a raw socket:
+
+| Need | RSocket feature |
+|---|---|
+| Different message shapes | Request-response, request-stream, two-way channel, fire-and-forget; either side may start |
+| One slow stream must not stall others | Flow control per stream: the receiver states how many messages it will take |
+| A busy server must refuse early | Lease: the server grants a number of requests for a period [R] |
+| Route without parsing the body | Metadata separate from data |
+
+**Choose it when** a gateway multiplexes many long-lived streams to internal services. gRPC bidirectional streaming over HTTP/2 fills much of the same role with a larger community [R]. For a handful of back ends, plain WebSocket proxying is enough. Sharing also means that one lost connection interrupts many streams, so spread each gateway over several.
+
+> Source correction: the article calls WebSocket a transport-layer protocol. It is an application-layer protocol over TCP that carries messages without saying which service they are for. It also uses "leasing" for the client's message count; that is per-stream demand, and leases are granted by the responder [R]. And dropping data does not give "strong consistency": drop only what a newer message replaces, such as cursor positions, and never edits.
+
+## Google Docs: why not a lock
+
+Source: [newsletter, August 2025](https://newsletter.systemdesign.one/p/how-does-google-docs-work) [S]. Only the free introduction was available. It compares approaches and stops before the architecture.
+
+The constraint is latency: a round trip across the world takes about 200 ms, too long to wait per keystroke. So each user edits a local copy, and the copies must be brought together afterwards.
+
+| Approach | What goes wrong |
+|---|---|
+| Lock the document | One editor at a time; no offline work |
+| Last write wins | Simultaneous edits are silently lost |
+| Send differences | Shows what changed and not why, so conflicts are hard to settle; constant diffing costs time |
+| Operational transformation (chosen) | Edits are operations in a revision log and are adjusted against concurrent ones; hard to implement correctly |
+
+The article describes a document as its log replayed from the start. In practice add snapshots, or opening an old document gets slower with every edit [R]. For the full design exercise, see sd-interview.
 
 ## Others
 

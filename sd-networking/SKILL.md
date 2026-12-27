@@ -1,6 +1,6 @@
 ---
 name: sd-networking
-description: "Design, size and debug the network layer: IP and CIDR plans, NAT and egress, TCP and UDP tuning, QUIC, HTTP/1.1 to HTTP/3, headers, URLs, DNS records and failover, anycast, connection pools, timeouts, WebRTC. Use for 'why is it slow from Asia', random connection resets, 502s after idle, port exhaustion, packet loss, DNS changes not taking effect, moving a domain, or choosing UDP or HTTP/3. For load balancers and CDNs use sd-traffic-management, for REST, gRPC or WebSocket choice sd-api-design, for TLS sd-security-identity."
+description: "Design, size and debug the network layer: IP and CIDR plans, NAT and egress, DHCP and routing, TCP and UDP tuning, QUIC, HTTP/1.1 to HTTP/3, headers, URLs, DNS records and failover, anycast, connection pools, timeouts, WebRTC. Use for 'why is it slow from Asia', random connection resets, 502s after idle, port exhaustion, packet loss, DNS changes not taking effect, moving a domain, or choosing UDP or HTTP/3. For load balancers and CDNs use sd-traffic-management, for REST, gRPC or WebSocket choice sd-api-design, for TLS sd-security-identity."
 ---
 
 # Networking for system design
@@ -89,7 +89,8 @@ Time to the first response byte at 80 ms RTT, ignoring DNS and server time:
 
 | File | Read it when |
 |---|---|
-| [layers-and-protocols.md](references/layers-and-protocols.md) | Explaining OSI or TCP/IP, encapsulation, MTU, LAN/WAN types, common ports, which protocol does what |
+| [layers-and-protocols.md](references/layers-and-protocols.md) | Explaining OSI or TCP/IP, encapsulation, what happens when a URL is opened, MTU, LAN/WAN types, common ports, which protocol does what |
+| [local-network-and-routing.md](references/local-network-and-routing.md) | Subnet or gateway decisions, ARP, switches, VLANs, Wi-Fi, DHCP, static and cloud routes, OSPF vs BGP, reading ping |
 | [ip-nat.md](references/ip-nat.md) | CIDR planning, IPv4 or IPv6, unicast to anycast, NAT, port exhaustion, egress design |
 | [tcp.md](references/tcp.md) | Handshake, windows, slow start, CUBIC and BBR, throughput formulas, Linux settings, TIME_WAIT, resets |
 | [udp-quic.md](references/udp-quic.md) | Choosing or building on UDP, game netcode, QUIC internals, rolling out HTTP/3 |
@@ -98,7 +99,7 @@ Time to the first response byte at 80 ms RTT, ignoring DNS and server time:
 | [dns-routing-anycast.md](references/dns-routing-anycast.md) | Weighted, latency, geo and failover policies, failover timing, anycast and BGP |
 | [connection-management.md](references/connection-management.md) | Pools, keep-alive, timeouts, idle-close races, draining, many idle connections, WebSocket close codes and reconnects |
 | [webrtc.md](references/webrtc.md) | Calls, ICE, STUN, TURN, SFU sizing, media quality |
-| [debugging.md](references/debugging.md) | Any live symptom: slow, reset, timeout, 502, intermittent loss |
+| [debugging.md](references/debugging.md) | Any live symptom: slow, reset, timeout, 502, intermittent loss, one user who cannot open a site |
 | [sources.md](references/sources.md) | Links listed by the source repos. Search by term, do not read whole |
 
 For a live problem start with debugging.md, then open the file for the layer it points to.
@@ -122,6 +123,8 @@ If they have a real system, measurements go deeper than reading: ask for `ss -ti
 - **Buying bandwidth for a latency problem.** A 100 KB page on a new connection is limited by round trips, at 100 Mbit/s or 10 Gbit/s alike.
 - **Server idle timeout shorter than the client's or proxy's.** Produces rare 502s and resets that look random. The side that *sends* requests must give up on an idle connection first.
 - **Assuming TCP delivered it.** A successful `write()` means the local kernel has the bytes. Only an application-level reply proves processing, so retries need idempotency.
+- **Reading a ping as a health check.** It says nothing about the port or the application, and silence may be a filter.
+- **Adding a route on one side only.** Packets arrive and the replies have nowhere to go.
 - **Dropping all ICMP.** Breaks path MTU discovery: small requests work and large ones hang.
 - **Treating NAT as a firewall**, or private addresses as authentication.
 - **Expecting DNS to switch everyone at TTL.** Clients pin addresses, runtimes cache, and open connections never re-resolve.

@@ -1,6 +1,6 @@
-# Sources (144 links)
+# Sources (200 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-101
 
@@ -189,3 +189,67 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [here](https://huyenchip.com/machine-learning-systems-design/toc.html)
 - [Designing Machine Learning Systems](https://www.amazon.com/Designing-Machine-Learning-Systems-Production-Ready/dp/1098107969)
 - [The new book's repo](https://github.com/chiphuyen/dmls-book)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### AI engineering
+
+- [How AI Agents Work](https://newsletter.systemdesign.one/p/ai-agents-explained) (public part only)
+- [How to design your own AI agent](https://newsletter.systemdesign.one/p/how-do-ai-agents-work)
+- [11 AI Concepts Explained, Simply](https://newsletter.systemdesign.one/p/ai-concepts) (public part only)
+- [Agentic AI Use Cases in Software Development Workflow](https://newsletter.systemdesign.one/p/agentic-ai-use-cases)
+- [30 Agentic Engineering Concepts, Explained Simply](https://newsletter.systemdesign.one/p/agentic-engineering)
+- [How Agent to Agent Protocol Works](https://newsletter.systemdesign.one/p/agent-to-agent-protocol) (public part only)
+- [64 AI Concepts - Part 1](https://newsletter.systemdesign.one/p/ai-concepts-explained-for-beginners) (public part only)
+- [64 AI Concepts - Part 2](https://newsletter.systemdesign.one/p/advanced-ai-concepts-explained) (public part only)
+- [64 AI Concepts - Part 3](https://newsletter.systemdesign.one/p/advanced-ai-concepts-software-engineers) (public part only)
+- [64 AI Concepts - Part 4](https://newsletter.systemdesign.one/p/advanced-ai-concepts-for-software-engineers) (public part only)
+- [AI Coding Workflow](https://newsletter.systemdesign.one/p/ai-coding-workflow)
+- [What is Context Engineering?](https://newsletter.systemdesign.one/p/what-is-context-engineering)
+- [Context Engineering vs Prompt Engineering](https://newsletter.systemdesign.one/p/context-engineering-vs-prompt-engineering)
+- [How ChatGPT Apps Work](https://newsletter.systemdesign.one/p/apps-in-chatgpt) (public part only)
+- [Design a personal AI chat assistant](https://newsletter.systemdesign.one/p/ai-chat-assistant) (public part only)
+- [How to build an AI coding assistant](https://newsletter.systemdesign.one/p/how-to-build-ai-coding-assistant) (public part only)
+- [Claude Folder - A Deep Dive](https://newsletter.systemdesign.one/p/claude-folder) (public part only)
+- [Claude Code - Part 1](https://newsletter.systemdesign.one/p/claude-code-claude-md-best-practices) (public part only)
+- [Claude Code - Part 2](https://newsletter.systemdesign.one/p/claude-code-mcp-vs-cli) (public part only)
+- [Claude Code - Part 3](https://newsletter.systemdesign.one/p/claude-code-subagents-vs-agent-teams) (public part only)
+- [Claude Code - Part 4](https://newsletter.systemdesign.one/p/claude-code-website-monitoring-routine) (public part only)
+- [Claude Code - Part 5](https://newsletter.systemdesign.one/p/claude-code-token-usage) (public part only)
+- [Agentic Design Patterns](https://newsletter.systemdesign.one/p/agentic-design-patterns) (public part only)
+- [How to Build a Domain Expert AI](https://newsletter.systemdesign.one/p/fine-tuning-ai-models) (public part only)
+- [29 LLM Evaluation Concepts](https://newsletter.systemdesign.one/p/llm-evals)
+- [AI Evals, Guardrails and Security](https://newsletter.systemdesign.one/p/llm-evaluation-and-guardrails) (public part only)
+- [10 Essential AI Evaluation Concepts Explained Simply](https://newsletter.systemdesign.one/p/10-ai-evaluation-concepts)
+- [How Fine Tuning Works](https://newsletter.systemdesign.one/p/llm-fine-tuning-guide-with-lora-and-qlora) (public part only)
+- [Everything You Need to Know to Design GenAI Systems From Scratch](https://newsletter.systemdesign.one/p/generative-ai-system-design) (public part only)
+- [AI Agent - Graph Shaped Memory](https://newsletter.systemdesign.one/p/graph-based-agent-memory)
+- [How GraphRAG Works](https://newsletter.systemdesign.one/p/graph-retrieval-augmented-generation) (public part only)
+- [What is AI Infrastructure](https://newsletter.systemdesign.one/p/what-is-ai-infrastructure) (public part only)
+- [How to Build AI Agents That Don’t Start Over When They Fail](https://newsletter.systemdesign.one/p/durable-ai-agents)
+- [How LLM Inference Works](https://newsletter.systemdesign.one/p/how-llm-inference-works) (public part only)
+- [How to make LLM Inference Faster and More Efficient](https://newsletter.systemdesign.one/p/how-to-optimize-llm-inference) (public part only)
+- [How LLM Inference Works at Scale](https://newsletter.systemdesign.one/p/how-llm-inference-works-at-scale) (public part only)
+- [Design Knowledge Q&A System](https://newsletter.systemdesign.one/p/ai-based-knowledge-management-system) (public part only)
+- [LLM Concepts, Simply Explained](https://newsletter.systemdesign.one/p/llm-concepts)
+- [LLM as a Judge](https://newsletter.systemdesign.one/p/how-to-build-llm-judge)
+- [MCP - A Deep Dive](https://newsletter.systemdesign.one/p/how-mcp-works) (public part only)
+- [Multi-Agent Architectures, Clearly Explained](https://newsletter.systemdesign.one/p/multi-agent-system) (public part only)
+- [How ML Systems Actually Work: From Data to Deployment](https://newsletter.systemdesign.one/p/machine-learning-system-design-interview) (public part only)
+- [AI Agents: State, Memory, Consistency](https://newsletter.systemdesign.one/p/ai-agent-memory)
+- [How to use NotebookLM](https://newsletter.systemdesign.one/p/how-to-use-notebooklm) (public part only)
+- [How OpenClaw Works](https://newsletter.systemdesign.one/p/openclaw-architecture) (public part only)
+- [AI Agent Observability](https://newsletter.systemdesign.one/p/ai-agent-observability-opentelemetry) (public part only)
+- [Prompt Engineering - A Deep Dive](https://newsletter.systemdesign.one/p/prompt-engineering-guide) (public part only)
+- [What Is Reinforcement Learning](https://newsletter.systemdesign.one/p/what-is-reinforcement-learning) (public part only)
+- [How RAG Works](https://newsletter.systemdesign.one/p/how-rag-works) (public part only)
+- [How AI Research Agent Works](https://newsletter.systemdesign.one/p/how-to-build-an-ai-research-agent-with-mcp) (public part only)
+- [How Realtime AI Agent Works](https://newsletter.systemdesign.one/p/event-driven-ai-agent-architecture)
+- [Spec driven development for AI agents](https://newsletter.systemdesign.one/p/spec-driven-development-ai-agents)
+- [How to Scale an AI App to 1 Million Users in Production](https://newsletter.systemdesign.one/p/llm-inference-cost-optimization) (public part only)
+- [Vector Database - A Deep Dive](https://newsletter.systemdesign.one/p/what-is-a-vector-database) (public part only)
+- [Vertical Small LLM](https://newsletter.systemdesign.one/p/fine-tuning-small-language-models) (public part only)
+- [How Vector Database Search Billions of Vectors in Milliseconds](https://newsletter.systemdesign.one/p/hnsw-vector-search-explained) (public part only)

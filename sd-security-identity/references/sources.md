@@ -1,6 +1,6 @@
-# Sources (75 links)
+# Sources (80 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -112,3 +112,16 @@ Links the repos mention in passing: product pages, definitions and further readi
 - [OneLogin](https://www.onelogin.com)
 - [zero trust security model](https://en.wikipedia.org/wiki/Zero_trust_security_model)
 - [Govardhana Miriyala Kannaiah](https://www.linkedin.com/in/govardhana-miriyala-kannaiah/?lipi=urn%3Ali%3Apage%3Ad_flagship3_profile_view_base_recent_activity_content_view%3B453ttTK1RbaZ6dUsydRz9Q%3D%3D)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design fundamentals
+
+- [Cybersecurity Terms Every Software Engineer Must Know](https://newsletter.systemdesign.one/p/cybersecurity-fundamentals) (public part only)
+- [How Databases Keep Passwords Securely](https://newsletter.systemdesign.one/p/how-to-store-passwords-in-database) (public part only)
+- [How Does HTTPS Work](https://newsletter.systemdesign.one/p/how-does-https-work) (public part only)
+- [How JWT Works](https://newsletter.systemdesign.one/p/how-jwt-works) (public part only)
+- [HashiCorp Vault Explained](https://newsletter.systemdesign.one/p/hashicorp-vault-explained) (public part only)

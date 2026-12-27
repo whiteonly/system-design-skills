@@ -28,6 +28,7 @@ Ask only those whose answer changes the design.
 1. **Decision.** What action changes because of the prediction, who or what takes it, and what happens today without it?
 2. **Goal and guardrails.** Which business metric should move, and which must not get worse? A feed optimised for engagement, for ad revenue or for limiting misinformation is three different systems.
 3. **Moment of prediction.** When exactly is it needed, and what is known at that instant? This fixes the features, the latency and the leakage risk.
+   Example: a ride request stamped `2024-12-25 08:47 UTC`. [A 2026 field guide to ML systems](https://newsletter.systemdesign.one/p/machine-learning-system-design-interview) derives weekday, morning rush, holiday and weather from it. Two traps hide there. Rush hour needs the *local* time of the pickup point, not UTC. And weather isn't in the timestamp: it is a join, and must use what was known at that moment, not the weather recorded later.
 4. **Cost of each error.** False positive against false negative, in money or harm. Is there a human fallback?
 5. **Volume and latency.** Predictions per second, items scored per request, p99 budget, freshness.
 6. **Labels.** Do they exist, how late do they arrive, who produces them, and does the system's own action hide them?
@@ -54,7 +55,7 @@ Write this sentence before any modelling: *at time T, for entity E, using data k
 
 Framings convert. Regression can be bucketed into classes (easier with skewed targets, and gives a distribution), ranking can be pointwise, pairwise or listwise, and clusters can become weak labels. Choose the form that matches the decision rule.
 
-**Proxy labels.** The thing you want (satisfaction, trust, harm) is rarely logged. List how each proxy fails: clicks reward bait, watch time rewards length, reports reward brigading. Then add a counter-metric for each failure.
+**Proxy labels.** The thing you want (satisfaction, trust, harm) is rarely logged. List how each proxy fails: clicks reward bait, watch time rewards length, reports reward brigading. Then add a counter-metric for each failure. "Did the viewer enjoy the film?" could mean finished it, rated it, or watched something similar next. Each trains a different recommender, so write down which one you chose and why.
 
 **Decompose.** Split the task into parts that need learning and parts that do not. Eligibility, stock, licensing and policy belong in rules or queries. Learning belongs where the rule is unknown and data shows it.
 
@@ -134,6 +135,8 @@ One million transactions, 0.1% fraud, a model with 90% recall and a 1% false-pos
 - precision = 900 / 10,890 = 8.3%
 
 Accuracy is 98.99%, worse than the 99.9% from never flagging. Do this sum early: it shows whether you need a cheaper second-stage check, not a better headline metric.
+
+**A first result that looks too good** is a finding, not a success. The field guide linked under question 3 says to suspect leakage above 95% on a first try, and imbalance too above 99%. Fixed limits mislead, though: with 1 positive in 10,000, "never" scores 99.99%. Compare with that trivial baseline and with what a person achieves. Then drop the strongest feature and ask when its value became known. Its example is a late-delivery model fed with "complaint filed", which exists only because the delivery was late.
 
 ## Calibration
 

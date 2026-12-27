@@ -48,6 +48,7 @@ Everything that decides whether a design works once people build and run it: the
 | Undo on main | `revert` | Leaked secret: rotate first |
 | Branching | Trunk-based, short branches, flags | Several supported releases: release branches |
 | Reuse | Composition | True substitutability: inheritance |
+| Next change depends on one still in review | Stack small changes, land bottom up | Independent work: separate PRs from main |
 | Third similar piece of code | Extract | Different reasons to change: keep apart |
 | Huge set membership or distinct count | Bloom filter, HyperLogLog | Exact answer required |
 | Architecture picture | C4 container + one sequence diagram, in Mermaid | Exploring: whiteboard |
@@ -59,6 +60,7 @@ Everything that decides whether a design works once people build and run it: the
 | Public content site | Static or cached SSR | Behind login: client rendering is fine |
 | Poor LCP | Fix TTFB and the LCP image first | FCP is late too: blocking CSS/JS |
 | Poor INP | Ship and run less JavaScript | One heavy handler: split it or use a worker |
+| Server data in the client | Query cache with key and stale time, not a global store | Theme, session: small store |
 | Past timestamps | UTC | Future local event: local time + IANA zone |
 | Money | Integer minor units + ISO code | Never floats |
 | Mobile change with risk | Server flag, staged rollout | No flag possible: longer beta, smaller stages |
@@ -85,14 +87,14 @@ Read only what the question needs.
 | `references/linux-troubleshooting.md` | A live machine: first-minute commands, 100% CPU causes, memory, disk, sockets, profiling |
 | `references/concurrency.md` | Concurrency models, six threading patterns, pool sizing, memory models, deadlock and race diagnosis |
 | `references/runtimes-and-gc.md` | How C++, Java, Python, JS and WebAssembly run; JIT warm-up; GC choice and tuning; picking a language; history; energy |
-| `references/data-structures-algorithms.md` | Structure choice, Java collections, Bloom/HLL/count-min sizing, algorithms behind systems |
+| `references/data-structures-algorithms.md` | Structure choice, Java collections, Bloom/HLL/count-min sizing, library sorting (Timsort), algorithms behind systems |
 | `references/code-design.md` | Paradigms, OOP, SOLID, coding principles, patterns, refactoring |
 | `references/diagrams.md` | Which diagram, UML notation, C4, Mermaid, PlantUML, Diagrams, JSON viewing |
-| `references/git-and-code-review.md` | Git internals, commands, merge/rebase, recovery, monorepo scale, SemVer, review practice, CODEOWNERS |
-| `references/frontend-and-seo.md` | Browser rendering, CSS, Core Web Vitals, optimisation order, SSR/SSG/CSR, SEO |
+| `references/git-and-code-review.md` | Git internals, commands and traps, merge/rebase, stacked changes, recovery, monorepo scale, SemVer, review practice, CODEOWNERS |
+| `references/frontend-and-seo.md` | Browser rendering, CSS, Core Web Vitals, optimisation order, SSR/SSG/CSR, client state and storage, offline/PWA, accessibility, SEO |
 | `references/internationalization.md` | Locales, translation, layout, Unicode, time zones, currency, legal entities |
 | `references/mobile-release.md` | Store process, staged rollout, version gates, crash response |
-| `references/shipping-testing-tools.md` | Delivery process by company size, DevOps/NoOps, API test types, dev and AI tools, open source adoption, standards |
+| `references/shipping-testing-tools.md` | Delivery process by company size, DevOps/NoOps, API test types, dev and AI tools, adopting and publishing open source, standards |
 | `references/engineering-organisation.md` | Team design, levels, hiring, decisions, agile, metrics, ownership, migrations, incidents, leadership |
 | `references/career-growth.md` | Junior to senior and beyond, full-stack roadmap, books, coaching |
 | `references/sources.md` | All source links; search by company or topic |
@@ -126,6 +128,7 @@ Past what the files hold:
 - Blaming the language when the time goes to I/O.
 - Quoting big-O while ignoring cache misses and per-entry overhead.
 - Treating a clean merge as a tested merge.
+- Squash-merging the bottom of a stack, then merging the next layer without `rebase --onto`.
 - Lazy-loading the hero image; judging speed by a Lighthouse score alone.
 - "Store everything in UTC" applied to future appointments and birthdays.
 - Shipping mobile version 1 without a forced-update path.

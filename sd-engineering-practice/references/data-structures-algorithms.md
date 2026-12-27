@@ -95,6 +95,27 @@ class Bloom:
         return all(self.bits[i >> 3] >> (i & 7) & 1 for i in self._idx(key))
 ```
 
+### Library sorting: what Timsort exploits
+
+Real input is seldom random: logs arrive almost in order, and a list is often a sorted part plus a few additions. Timsort is a stable merge sort that finds existing order and pays only for the disorder. Outline, after a [walkthrough](https://newsletter.systemdesign.one/p/timsort-algorithm) (2026) with details added:
+
+1. **Scan for a run**: a stretch already ascending, or strictly descending, which is reversed in place. It must be *strictly* descending, or reversing would swap equal items and break stability.
+2. **Extend short runs** to a minimum of about 32-64 items with binary insertion sort, which is fast at that size because the data sits in cache.
+3. **Merge neighbouring runs**, keeping their lengths balanced by rules on a small stack.
+4. **Gallop**: when one side keeps winning, search ahead in steps of 1, 3, 7, 15 and then by binary search, and copy the whole block.
+
+| | Timsort | Introsort / pdqsort |
+|---|---|---|
+| Sorted input | O(n) | pdqsort O(n); plain introsort O(n log n) |
+| Worst case | O(n log n) | O(n log n) |
+| Extra memory | Up to n/2 items | O(log n) |
+| Stable | Yes | No |
+| Best at | Nearly sorted data, costly comparisons | Random primitives in place |
+
+Consequences: re-sorting a list after adding a few items is close to linear, so a hand-written merge is seldom worth it. Stability lets you sort by the secondary key and then by the primary one. An inconsistent comparator (random values, or `a - b` with overflow) gives wrong order or, in Java, the error "Comparison method violates its general contract".
+
+**Source corrections.** The walkthrough cuts the input into fixed blocks and merges the two smallest runs. The real algorithm looks for natural runs first and may merge only *adjacent* ones, otherwise equal items would change order. Galloping (exponential, then binary search) is not another name for binary insertion. And it is not the fastest for every input: on random numbers an in-place quicksort variant or radix sort usually wins, which is why Java uses Timsort for objects but dual-pivot quicksort for primitives. The language list is also dated: Swift moved from introsort to a Timsort variant in version 5, and Python has used a different merge order (powersort) since 3.11.
+
 ## Nine algorithms behind everyday technology
 
 | Algorithm | Core idea | Where it matters |

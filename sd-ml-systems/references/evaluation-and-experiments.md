@@ -102,7 +102,7 @@ Slow metrics: find an early surrogate validated on past experiments, and confirm
 
 Write one page: offline delta with interval, slices, online primary effect with interval, guardrails, latency and cost change, fairness check, rollback plan, owner, retrain schedule. Ship when the interval excludes harm at the level you care about, not merely when p < 0.05. "Flat but simpler or cheaper" is also a valid reason: run it as a non-inferiority test with a margin set in advance.
 
-For generative systems see evaluation in [LLM applications](llm-applications.md).
+For generative systems see [LLM evaluation and guardrails](llm-evaluation-and-guardrails.md): test sets, judges, release gates.
 
 ## Failures
 

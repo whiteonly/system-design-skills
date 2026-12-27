@@ -154,6 +154,34 @@ Never: plaintext in git, images, tickets, chat, or CI logs.
 
 Kubernetes `Secret` objects are only base64 in the API. Enable etcd encryption with a KMS provider and restrict `get`/`list` on secrets; anyone who can create pods in a namespace can read its secrets.
 
+### Inside a secrets manager: Vault
+
+Why move beyond config files, environment variables and Kubernetes Secrets? Mainly because of **shared credentials**. When five services use one database password, a leak in one exposes all, rotation needs five coordinated deploys, and the database log cannot say which service ran a query. Give each service its own identity first; the tool comes second. The outline below follows a [December 2026 guide to HashiCorp Vault](https://newsletter.systemdesign.one/p/hashicorp-vault-explained) (public part); the operating advice is mine.
+
+| Part | Job | Design consequence |
+|---|---|---|
+| Auth method | proves the caller: Kubernetes service account token, AWS identity, or AppRole (RoleID + SecretID) | prefer platform identity; an AppRole SecretID is itself a secret you must deliver |
+| Token and policy | the proven caller gets a token limited to certain paths | one policy per service; no wildcard paths |
+| Secrets engine | mounted at a path; stores (KV) or generates (database) | the path decides who may ask for what |
+| Lease | lifetime of a generated secret | renew before expiry; revoke by lease in an incident |
+| Barrier | encrypts everything before it reaches storage | a stolen storage backup is useless without the keys |
+| Seal | after a restart Vault cannot decrypt until unsealed | see below |
+
+**Unsealing** is the part that causes outages. *Manual*: operators enter Shamir shares until the threshold is met, so a restart at 03:00 needs several people. *Auto-unseal*: a cloud KMS or HSM does it, which suits most teams but makes that KMS a hard dependency of every restart. Rehearse a full cold start either way. Unsealed does not mean open: callers still need identity and policy.
+
+**Static or generated:**
+- *KV v1* overwrites. *KV v2* keeps versions, so a bad update can be undone. Neither changes the key at the provider: updating an API key in Vault rotates nothing by itself.
+- *Database engine*: each request creates a new database user with the role's permissions and an expiry. Leaks age out and every query has a name on it.
+
+Before using generated database users, check:
+- **Pools**: a connection may outlive the lease that made its user, or be cut when the user is dropped. Set the pool's maximum connection age below the lease lifetime, and fetch new credentials before the old end.
+- **Outage length**: with a 1 h lease renewed at half time, Vault can be away for about 30 minutes before the first service loses its database. Choose the lease with that in mind.
+- **Restart storms**: 300 pods starting together means 300 logins and 300 `CREATE USER` statements.
+
+> Source correction: the guide calls Vault open source. Since August 2023 new versions are under the Business Source License, and OpenBao is the open-source fork (recalled; check the terms if you build a product on it).
+
+For scale, the guide counts over 543,000 working credentials exposed in public GitHub repositories in 2026, and says the US agency CISA had cloud credentials sitting in one for months. Assume leaks happen, and design for quick revocation.
+
 **API keys you issue**: `prefix_live_<random 32 bytes>_<checksum>`; show once; store SHA-256; keep scopes, expiry, last used. The prefix lets scanners recognise leaks. A fast hash is right here since 256 random bits cannot be guessed.
 
 **Database password rotation without downtime**: two users alternate. Change the idle one, deploy it, verify that the old has no connections, then change the old.

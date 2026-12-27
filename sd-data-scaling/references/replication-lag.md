@@ -123,6 +123,8 @@ Alert on the p99 and maximum, not the mean, and on lag *rate*: if lag grows 0.2 
 | Long query on follower | Replay paused | See below |
 | Many followers on one leader | Leader network saturated | Cascade or fewer followers |
 
+**Prefetching for a serial applier.** YouTube once kept up by reading ahead in the MySQL binary log and loading the affected rows into memory, so that the single apply thread waited for RAM instead of disk ([overview, 2024](https://newsletter.systemdesign.one/p/vitess-mysql)). It bought time and did not remove the limit, and sharding followed. The overview says MySQL replication is single-threaded; parallel apply has existed since 5.6 (per schema) and 5.7 (within a schema), so try workers first.
+
 **Throttle bulk work on lag.** Every backfill and batch job should ask "is lag under 1 s?" before the next chunk. GitHub's article on [mitigating replication lag](https://githubengineering.com/mitigating-replication-lag-and-reducing-read-load) covers this problem; their open-source throttler is `freno`.
 
 **Replay conflicts (Postgres).** A follower query may need rows that replay wants to remove. Choose one:

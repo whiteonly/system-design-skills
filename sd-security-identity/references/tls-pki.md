@@ -17,6 +17,8 @@ TLS protects bytes between two endpoints. It does not say the site is honest, pr
 
 ## How HTTPS works
 
+Plain HTTP has [two separate gaps](https://newsletter.systemdesign.one/p/how-does-https-work) (2025, public part), and it helps to keep them apart. Anyone on the path can read or alter the traffic, and nothing shows that the server is the right one. Encryption alone closes only the first: an encrypted connection to an impostor is private and worthless. That is why switching off certificate verification "just to get it working" removes nearly all the protection, even though the traffic is still encrypted.
+
 HTTPS is HTTP inside TLS, normally on port 443. TLS 1.3 over TCP:
 
 1. TCP connect (1 round trip).

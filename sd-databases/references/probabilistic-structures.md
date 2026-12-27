@@ -4,7 +4,7 @@ These trade exactness for fixed, small memory. Use one when the exact answer nee
 
 | Question | Structure | Error direction | Mergeable |
 |---|---|---|---|
-| Have I seen this key? | Bloom, cuckoo, ribbon/xor filter | False positives only | Bloom: yes (same size and hashes) |
+| Have I seen this key? | Bloom, quotient, cuckoo, ribbon/xor filter | False positives only | Bloom and quotient: yes (same size and hashes) |
 | How many distinct? | HyperLogLog | Either way, about ±1-2% | Yes |
 | How often does this occur? | Count-min sketch | Over-count only | Yes |
 | Which are most frequent? | Space-Saving, CMS + heap | Over-count; may include wrong tail items | Approximately |
@@ -35,15 +35,44 @@ What it saves: with 5 SSTables and an absent key, 5 disk reads become 5 × 0.01 
 Practical points:
 - Over-filling degrades it. At twice the design count, a 1% filter (9.6 bits, k = 7) becomes 4.8 bits per key: (1 − e^(−1.46))^7 ≈ 16%. Size for the final count, or use scalable filters that add layers.
 - No deletion; rebuild periodically, or use counting (4× the space) or cuckoo filters.
+- **Counting filters** replace each bit with a small counter, raised on insert and lowered on delete. Two traps: deleting a key that was never inserted lowers other keys' counters and creates false *negatives*, and a counter that reaches its maximum must stay there rather than wrap.
+- **Scalable filters** exist because a full filter cannot be rehashed: the keys are gone. A larger layer is stacked on top and lookups check every layer. The error rates of the layers add up, so each new one needs a stricter target than the last (for example half).
+- **Under concurrency**, a filter split into shards with one lock each lets writers proceed in parallel ("striped"). Setting bits with atomic OR avoids locks altogether.
 - Two hashes suffice: `h_i = h1 + i × h2`.
 - **Blocked** Bloom filters confine all bits to one cache line, costing slightly more space for one memory access.
 - No use for range queries, except prefix filters.
 - A false positive must only cost extra work. Never let one *deny* something, such as "username taken" or "email already sent", without an exact check.
 
+For a drawn, bit-by-bit walk through insert, lookup and a false positive, see this [Bloom filter introduction](https://systemdesign.one/bloom-filters-explained/) (2023).
+
+> Source correction: that introduction gives space as O(1) however many items are stored. Only the size of one *allocated* filter is fixed. For a given error rate the bits needed grow in step with the item count, 9.6 per key at 1%. It also lists "is this user ID taken" as a use without mentioning the exact check that must follow a positive.
+
 ## Cuckoo, xor and ribbon filters
 
 - **Cuckoo**: stores short fingerprints in one of two buckets. Supports deletion (only of keys truly inserted) and touches two cache lines. Space is about `(log2(1/p) + 3) / 0.95` bits, 10.1 at 1%, close to Bloom there and better at low p. Inserts can fail when nearly full.
 - **Xor / binary fuse / ribbon**: static, built once from all keys, about 1.1-1.25 × log2(1/p) bits. A good match for immutable files; RocksDB offers ribbon filters, trading CPU at build time for about 30% less memory.
+
+## Quotient filter
+
+A compact hash table of fingerprints. It does what a Bloom filter does and also supports deletion, growth without the original keys, and mostly sequential access, which suits flash and disk.
+
+**Layout.** Hash the key once to a *p*-bit fingerprint. The top *q* bits (quotient) name one of 2^q slots; the other *r* bits (remainder) are what is stored. Keys sharing a quotient form a *run*, kept sorted next to each other; when a home slot is taken, remainders shift right. Three bits per slot are enough to undo the shifting:
+
+| Bit | Meaning |
+|---|---|
+| `is_occupied` | Some stored key has *this slot number* as its quotient. Belongs to the slot, not to the remainder now sitting in it |
+| `is_continuation` | This remainder is not the first of its run |
+| `is_shifted` | This remainder is not in its home slot |
+
+**Lookup.** If `is_occupied` at the home slot is 0, the key is definitely absent. Otherwise walk left to the start of the cluster, walk right counting runs until you reach yours, and compare remainders. Only an equal remainder means "possibly present".
+
+**Growing.** Move one bit from remainder to quotient: twice the slots, no access to the keys. The fingerprint does not get longer, so growth is limited. False positives are about load × 2^−r, so each doubling that is filled up again doubles the error: r = 7 at 75% load gives 0.6%, and one doubling later 1.2%. Start with spare remainder bits.
+
+**Cost.** (r + 3) ÷ load bits per key: 10 ÷ 0.75 = 13.3 at 0.6%, against 10.7 for Bloom at the same error, 25% more. This [2023 explanation](https://systemdesign.one/quotient-filter-explained/) puts the overhead near 20%. Clusters grow quickly when the table is nearly full, so keep the load below about 75-90%.
+
+**Choose it** when a filter must live on flash, be merged, or grow in place. Otherwise Bloom is simpler, cuckoo is the more common choice for deletion, and ribbon is smaller for immutable files. As with cuckoo filters, delete only keys that were inserted, and store duplicates of equal fingerprints separately, or deleting one key removes another that shares its fingerprint.
+
+> Source corrections: the linked explanation treats a set `is_occupied` bit as "might be a member" and tells you to probe onward when that bit is clear but the others are set. Both steps are wrong: the first skips the remainder comparison, and in the second case the answer is already "absent". It also says Elasticsearch uses quotient filters on SSTables. Lucene stores immutable segments with a term dictionary, not SSTables (recalled).
 
 ## HyperLogLog
 
@@ -113,7 +142,7 @@ A sorted linked list with express lanes: each node is promoted with probability 
 |---|---|---|
 | False-positive rate climbs over months | More keys than designed | Track fill ratio (healthy is about 50% of bits set); rebuild |
 | Merged result is nonsense | Different hash seeds or library versions | Version the sketch format |
-| Real keys reported absent | Cuckoo deletion of a key never inserted, or a filter rebuilt while writes continued | Delete only known keys; swap in a filter that includes in-flight writes |
+| Real keys reported absent | Counting, quotient or cuckoo deletion of a key never inserted, or a filter rebuilt while writes continued | Delete only known keys; swap in a filter that includes in-flight writes |
 | Heavy-hitter list misses items | Too few counters | Raise k by about 10× over the reported list |
 
 ## Monitoring

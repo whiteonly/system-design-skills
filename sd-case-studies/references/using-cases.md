@@ -39,6 +39,13 @@ Checking the guides behind this skill against their primaries shows why level 6 
 | DataSift processed 120,000 tweets/s (headline) | That was peak *delivery* across customer streams; intake was 250 million a day, 2,900/s on average [V] |
 | Uber's index handled a million writes/s | It was the design goal, in a 2015 talk write-up [V] |
 
+Two more from newsletters, judged by arithmetic and recall, not by opening the primary:
+
+| Claim | Check |
+|---|---|
+| PayPal ran a billion transactions a day on 8 machines | Plausible for one application's requests, not for the company's payments [R]; see [marketplaces-commerce.md](marketplaces-commerce.md) |
+| McDonald's handles 20,000 orders/s | 64 million customers a day average 741/s, so this is capacity [S, calculated] |
+
 ### Tests for a number
 
 - **Unit**: requests, queries, events, messages and fan-out deliveries differ by orders of magnitude for the same traffic.
@@ -70,6 +77,26 @@ Checking the guides behind this skill against their primaries shows why level 6 
 **Fashion and incentive.** Posts help hiring and promotion. New technology is over-represented; "we added an index" is under-represented.
 
 **Different stage.** TripAdvisor rewrote its members feature as it grew from tens of thousands to millions to tens of millions, and judged that designing for the last stage first would have been slower and worse [V, 2011]. Copy the version that matches the user's stage.
+
+### Growth ladders are teaching stories
+
+Posts such as [scaling to 10 million users on AWS](https://newsletter.systemdesign.one/p/aws-scale) (2023) and [to 100 million on GCP](https://newsletter.systemdesign.one/p/google-cloud-scalability) (2024, free part ends at one million) [S] follow invented startups. Use them for the *order* of steps and the trigger of each. The user counts are decoration: no request rate, data size or cost comes with them.
+
+| Trigger in the stories | Step |
+|---|---|
+| Memory or disk full on the only machine | Bigger machine, then the database on its own machine |
+| A zone or the only server fails | Second zone, load balancer, replica with failover |
+| Servers at capacity | Sessions out of the servers, then more servers |
+| Repeated reads, static files | Cache, CDN and object storage |
+| Peak far above average | Autoscaling |
+| Cached DNS still points at dead servers | One global address with health checks |
+| Writes contend | Split by domain, then shard; or adopt a distributed SQL database |
+
+Where they disagree is informative. The AWS story shards by hand late on and loses joins across databases. The GCP story moves to Spanner at one million users to avoid that work, which trades engineering time for money and lock-in [R].
+
+> Source corrections [R]: running each server "at full capacity" (AWS story, half a million users) contradicts its own 99.99% target. With two zones, losing one doubles the load on the other, so stay below 50%; with three, below 67%. The AWS story treats microservices as a stage everyone reaches; Shopify and Stack Overflow show otherwise.
+
+Thresholds in real units: sd-core-principles, `staged-scaling.md`.
 
 ### What to copy instead
 

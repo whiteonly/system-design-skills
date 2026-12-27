@@ -54,6 +54,8 @@ Dropbox's metadata store placed related items on one shard and promised transact
 
 Does not transfer when most transactions cross shards or there is no such cache; the authors say so themselves. The general lesson: measure how often you would pay before you reject, or accept, a guarantee. Protocol detail is in `sd-consistency-transactions`.
 
+About fifty more pairs, each with the question that decides it and the usual trap, are in [tradeoff-catalogue.md](tradeoff-catalogue.md).
+
 Broader pairs:
 
 - **Cost vs performance.** Find the knee. Halving p99 from 100 to 50 ms may cost little; from 10 to 5 may need a rewrite. Tie each step to a user or revenue effect.
@@ -65,7 +67,7 @@ Broader pairs:
 ## Acronyms, used correctly
 
 - **CAP**: when a network partition separates replicas, a node must either refuse some requests (consistency, meaning linearizability) or answer possibly stale (availability). Since partitions happen, "pick two of three" misleads: the choice exists only during a partition. Labels such as "CP database" are too coarse, since behaviour depends on configuration and operation.
-- **BASE**: basically available, soft state, eventual consistency. A design attitude, not a property of non-relational stores; several offer transactions, and relational systems with async replicas serve stale reads. The "C" in ACID (application invariants) is not the "C" in CAP.
+- **BASE**: basically available, soft state, eventual consistency. A design attitude, not a property of non-relational stores; several offer transactions, and relational systems with async replicas serve stale reads. The "C" in ACID (application invariants) is not the "C" in CAP. **Source correction:** [introductions](https://newsletter.systemdesign.one/p/11-system-design-concepts-explained) still list "CA" systems such as a single Postgres server, and "BASE transactions" as a second kind of transaction. One server has no replicas to partition, so CAP says nothing about it, and if it dies it is simply unavailable. BASE names no unit of work that commits or rolls back.
 - **SOLID** at service scale: one reason to change per service; extend through events and plugins; new versions honour old contracts; small, client-specific interfaces; depend on contracts rather than on another team's tables.
 - **KISS**: count the moving parts that can page someone at night. Each needs a reason with a number attached.
 - **YAGNI and DRY**: build for the next 10x, not 1,000x. Duplicated code across services is often cheaper than a shared library that couples releases.
@@ -83,6 +85,43 @@ Broader pairs:
 7. **Automate the repeated.** If the fleet doubles, human work must not. ([Facebook lessons](https://architecht.io/lessons-from-facebook-on-engineering-for-scale-f5716f0afc7a))
 8. **Constant work beats adaptive work** in control planes: pushing the full config every 10 s behaves the same on a bad day.
 9. **Performance is a feature** with an owner, a budget and a regression gate. Make it visible to the people who write the code; see [Atwood's example](profiling-and-load-testing.md#keeping-it-fast).
+
+## Cost as a design requirement
+
+Treat money like latency: a target, a measurement and an owner. Amazon's "frugal architecture" idea, [retold as a start-up story (2024)](https://newsletter.systemdesign.one/p/frugal-architecture), comes down to the habits in the left column. The actions are ours.
+
+| Habit | Do this | Sign that it is missing |
+|---|---|---|
+| Cost is a requirement | Put cost per order or per active user in the design document beside p99 | First cost talk happens after the invoice |
+| Cost follows revenue | Choose the unit customers pay for, and check that spend grows with it, not faster | Profit per user falls as users join |
+| Measure it | Tag by owner, show it next to the service's latency | Nobody can say which feature is expensive |
+| Rank the parts | Tier services: critical, useful, optional. Only the first gets full redundancy | Everything runs at the highest tier |
+| Build dials | Limits, quality levels and features that can be turned down per tier | The only lever is "off" |
+| Improve in small steps | Review the top items regularly; archive cold data, expire logs | One big savings project a year |
+| Question habits | Prototype and profile the alternative before keeping the default | "We always use this" |
+
+**Source correction.** The story ends with a rewrite from Ruby to Rust for 50x better performance, on the strength of a language ranking. That study timed small CPU-bound programs. A request that spends 50 of 60 ms waiting for a database gets at most 1.2x faster ([languages-and-frameworks.md](languages-and-frameworks.md)); the saving is in servers. Autoscaling likewise cuts cost only between peaks, and with no maximum it can raise it.
+
+Techniques and prices are in `sd-cloud-devops`.
+
+## Design habits that fail in the cloud
+
+From the free part of [15 cloud pitfalls (2025)](https://newsletter.systemdesign.one/p/cloud-system-design), regrouped by the wrong assumption behind each.
+
+| Assumption | What follows | Better default |
+|---|---|---|
+| "Moving data is free, as in our own building" | A team copied large datasets between regions daily, and in the first month the network cost more than the compute | Draw data flows with GB/day and price on each arrow before building |
+| "Move it as it is, improve later" | Fixed-size machines and manual patching at rental prices; "later" never comes | Move in steps, and give each system a dated decision: keep, adapt, replace or retire |
+| "The private network protects us" | Private subnets, but a leaked pipeline credential with broad rights read the data through the provider's API | Narrow, short-lived identities first, network rules as a second layer |
+| "We will clean up" | Forgotten machines, addresses and snapshots cost money *and* hold credentials, firewall exceptions and customer data | Owner and expiry date at creation, refused without them; automatic removal |
+| "Names and tags can wait" | One company found half its bill in unowned resources and took weeks to trace them | Enforce by policy on day one |
+| "One template for all" | One wrong setting reaches every account in minutes | Review, policy checks, staged rollout for configuration as for code |
+| "One tool for everything" | It lacked container support, so scripts grew around it and environments diverged | Few tools, chosen per purpose, each with an owner |
+| "The other team knows" | A routing change for compliance broke data pipelines next day | Named owner and consumers per shared resource; notice before change |
+| "Traffic will look like today" | Fixed clusters fail in the season's peak | Elastic within limits, tested before the season |
+| "Development must equal production" | Development cost almost half as much as production | See below |
+
+**Source correction** on the last row. The article says the two should not look alike. Make them differ in *size*, retention, data and who has access. Keep the same versions, topology and configuration path, or faults appear first in production. Run load tests in a production-sized environment that exists only for the test.
 
 ## Over-engineering and worst practices
 

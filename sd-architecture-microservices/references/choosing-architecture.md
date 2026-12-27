@@ -1,6 +1,6 @@
 # Choosing an architecture: monolith to microservices
 
-Contents: the two axes · options compared · what a split costs · the scoring procedure · architectural styles catalogue · scaling the application layer · SOA vs microservices · workloads that should stay together · platform needed for microservices · practices that matter · failure signs · cases.
+Contents: the two axes · options compared · what a split costs · what changes when a call leaves the process · the scoring procedure · architectural styles catalogue · scaling the application layer · SOA vs microservices · workloads that should stay together · platform needed for microservices · practices that matter · failure signs · cases.
 
 ## Two separate axes
 
@@ -67,6 +67,27 @@ Patching a library in 60 repositories, instead of 1, is the sort of cost that ne
 ### Consistency
 Every former join or transaction that crosses the cut becomes a contract, a copy with a staleness bound, or a saga. Count them before cutting (see [decomposition](migration.md)). This is usually the largest cost.
 
+## What changes when a call leaves the process
+
+Inside one process the parts share memory, a clock and their fate. Across machines all three are gone, and most of the extra machinery in a service architecture replaces one of them ([introduction, 2025](https://newsletter.systemdesign.one/p/distributed-systems)).
+
+| Lost | Consequence | What replaces it | Depth |
+|---|---|---|---|
+| Shared memory | State moves only by messages, which can be lost, repeated, late or out of order | Deadlines, retries, idempotency keys | sd-reliability |
+| Shared clock | Timestamps from two machines do not prove which event came first | Versions and sequence numbers from one owner; logical clocks | sd-consistency-transactions |
+| Shared fate | A silent neighbour may be dead, slow or cut off, and you cannot tell which | Heartbeats with a time limit, leases with fencing | sd-consistency-transactions |
+
+Failure detection is a choice between two mistakes. Checking every 1 s with a limit of 3 misses reacts in about 3 s but removes a healthy instance during a 4 s pause. Checking every 10 s with the same limit survives the pause and sends traffic to a dead instance for up to 30 s. So make a false alarm harmless first (another instance takes over safely), then shorten the interval.
+
+Related words, often mixed up: **parallel** systems use many processors with shared memory or a very fast interconnect, for speed; **distributed** systems are separate machines that cooperate by messages; **decentralised** systems are distributed ones where no single party is in control (BitTorrent, Bitcoin). A company's microservices are distributed, not decentralised.
+
+Source corrections to the introduction:
+- It first says that a smaller Lamport timestamp means that the event happened earlier, and later shows that this is false for independent events. The later part is right: "a before b" implies a smaller number, never the reverse.
+- It describes sequential consistency as nodes seeing different global orders. That is a weaker model. Under sequential consistency all nodes agree on **one** order that respects each process's own order; it just need not match real time. Local writes with asynchronous copying do not provide it.
+- It lets a system be "CA". Partitions are not optional over a network, so the real choice is what to do during one.
+- In Raft the winner needs a **majority** of all members, not simply the most votes. That is why two partitions cannot both elect a leader.
+- TCP delivers bytes in order while a connection lives. It does not say whether the application handled the request: after a reset the caller still does not know, which is why idempotency is needed on top.
+
 ## Scoring procedure
 
 1. **Name the pain, with a number.** "Lead time from merge to production is 9 days because six teams share a release train" is a reason. "The code is messy" is a reason to modularise, not distribute.
@@ -107,7 +128,7 @@ Rules that flip the default:
 | Microservices | Fine capability services | Many autonomous teams | Everything above |
 | Event-driven | Producers emit, consumers react | Extensibility, load levelling | Flow is invisible without tracing; eventual consistency |
 | Space-based | Compute with replicated in-memory grid, async persistence | Extreme elastic peaks | Data collisions, complexity, loss window |
-| Cell-based | Whole stack replicated per customer slice | Bounding blast radius | Routing layer, cross-cell operations |
+| Cell-based | Whole stack replicated per customer slice | Bounding blast radius | Routing layer, cross-cell operations ([more](cells.md)) |
 | Serverless | Functions plus managed services | Spiky, event glue | Limits, cold start, lock-in |
 
 Nubank (2017) chose cells over sharding each database, because batch jobs and queues were also at their limit and customers rarely interact. The cost: every external event must be routable before the first customer can move, so the benefit comes at the end ([talk](https://www.infoq.com/presentations/nubank-architecture); details in sd-payments-fintech, `architecture.md`).
@@ -185,7 +206,7 @@ Prerequisites before the third service: automated deploy and rollback per servic
 9. **Authenticate service to service**; do not trust the network. Source correction: a [2016 starter guide](https://cloudncode.wordpress.com/2016/07/22/msa-getting-started/) puts all authentication *and* authorization in the gateway and leaves the services open inside a closed network. The gateway can verify the token once, but whether this user may touch this record belongs to the service that owns the record, and one compromised host must not open everything.
 10. **Stateless processes, packaged as containers**, with state in owned stores.
 11. **Consistent maturity**: hold services on a shared request path to the same engineering bar (tests, telemetry, SLO), as the weakest sets the path's reliability.
-12. **Micro frontends** only when multiple teams must release parts of one UI independently. Costs: duplicated bundles, inconsistent UX, shared-dependency version skew. For most products a modular frontend with route-level ownership is enough.
+12. **Micro frontends** only when multiple teams must release parts of one UI independently. Costs: duplicated bundles, inconsistent UX, shared-dependency version skew. For most products a modular frontend with route-level ownership is enough. Composition methods, shell and contracts: [micro-frontends.md](micro-frontends.md).
 13. **Containers do not require Kubernetes**; a managed container service is enough for a handful of services.
 
 ## Production symptoms and fixes
@@ -211,6 +232,12 @@ Monitor the architecture itself: deploy frequency, lead time, change-failure rat
   - Extract existing code when language and quality are fine; rewrite only when Node.js is wrong for the job.
   - Splitting was feasible because the monolith already had one module per data type with storage details hidden, and no shared stores between modules.
   Reported result: changes reach production within an hour. The authors call it an early stage, and give no before-and-after figures. Their advice to small teams is still a modular monolith first. Their list of "microservice syndromes" adds one that is easy to miss: starting a new service to avoid fixing an existing one.
+- **Shopify: staying in one deployable** ([retelling, December 2024](https://newsletter.systemdesign.one/p/modular-monolith), free part only; its author warns that details may differ from reality). A Ruby on Rails monolith had grown hard to understand. Microservices were rejected because of a pipeline per service, discovery and gateway infrastructure, network failures, and security patches repeated in every service. What they did instead:
+  - One directory per business domain, a public interface per module, and an error when code reaches past it.
+  - A database schema per module and no transactions across modules.
+  - **Merge modules that depend heavily on each other.** Many mutual dependencies show that the domain line was drawn wrongly.
+  - Everything runs in one process. Modules *could* run separately for fault isolation, but that would add serialization and network cost.
+  The "30 TB per minute" in the title is not explained in the part that can be read, so do not present it as a result of modularity. Does not transfer without someone who pays for boundary checks and fast builds. Enforcement tools: [boundaries-and-ddd.md](boundaries-and-ddd.md).
 - **Snap, 2018-2020: leaving a platform as well as a monolith** ([article](https://eng.snap.com/monolith-to-multicloud-microservices-snap-service-mesh)). It moved from one App Engine monolith to 300+ services on Kubernetes in two clouds and reports 65% lower compute cost. Do not quote that as a saving from microservices: hosting model, cloud contracts and proxy layer changed at the same time. The stated drivers were ownership, blast radius, private data models and freedom to use AWS. How it was run: [discovery-and-mesh.md](discovery-and-mesh.md).
 - Not re-read here: Skyscanner's [Monoliths and microservices](https://medium.com/@SkyscannerEng/monoliths-and-microservices-8c65708c3dbf) and [Nubank's overview](https://medium.com/building-nubank/microservices-at-nubank-an-overview-2ebcb336c64d).
 - Moves in reverse are widely reported (recalled, not re-read for this file): Segment merged per-destination services back into one, and a Prime Video monitoring team moved a step-function pipeline into a single process. Both had parts that changed together or passed heavy data between steps, which is the lesson.

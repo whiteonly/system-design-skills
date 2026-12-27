@@ -15,6 +15,8 @@ Concurrency across machines (distributed locks, consensus, isolation levels) is 
 
 A server with 16 cores and 10,000 open requests has concurrency 10,000 and parallelism at most 16.
 
+One cook preparing three orders by switching while things fry is concurrent; three cooks are parallel ([article](https://newsletter.systemdesign.one/p/concurrency-is-not-parallelism), 2025, public part). More cooks do not help when everybody waits for the same oven: shared resources and coordination limit the gain. **Source correction**: the article says that while one thread holds a lock, another can use the CPU only after its release. A lock guards *data*, not the processor. Threads that do not need that lock keep running, and a thread waiting for it normally sleeps and gives its core away. That is why small, separate locks restore parallelism.
+
 ## Choosing a model
 
 | Model | Strength | Weakness | Pick when |

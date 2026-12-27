@@ -22,6 +22,12 @@ If a step after the pivot can fail for business reasons, the order is wrong: mov
 | 4 | **Capture (pivot)** | none; later refund is a new process |
 | 5 | Confirm order, ship | retry forever, then a person |
 
+### Case: Halo, one result over 32 partitions
+
+[Halo's player statistics (2024 article)](https://newsletter.systemdesign.one/p/saga-design-pattern) (public part). One SQL database no longer held the game's data, so it moved to a partitioned NoSQL store. A game has up to 32 players, each stored in a different partition, and all should see the same result. So one finished match became up to 32 writes with no shared transaction, and a failed partition left some players without their points. They chose a saga; the free part stops before showing how.
+
+What to take from it: **the partition key decided that a saga was needed.** Before building one, look for a layout in which the event is a single write. Store the match once under its own id as the truth, then update each player's totals from it with idempotent, retried steps. For additive statistics nothing needs undoing, so the saga only ever moves forward. Keep compensation for steps that can be *refused*.
+
 ## Choreography vs orchestration
 
 | | Choreography | Orchestration |

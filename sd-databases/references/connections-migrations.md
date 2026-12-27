@@ -57,6 +57,8 @@ On a shared cluster, the usual outage is one client's bug starving the rest. [Tw
 - **The pooler close to the database.** A protocol-aware pooler in another region performed badly, since every protocol exchange crosses the distance. They forwarded plain TCP between regions to a pooler beside the primary.
 - **A pooler is single-threaded.** Theirs reached 100% of a core and stalled connections. They ran two processes per host behind a local HAProxy; today use `so_reuseport`.
 
+Fixed pool sizes per client waste capacity when loads vary. Cloudflare instead adapts each tenant's limit to measured latency and reorders waiting queries by past cost; the case is under "Noisy tenant" in sd-data-scaling, `partitioning.md`.
+
 Raising `max_connections` on a replicated cluster takes planning: a standby must allow at least as many as its primary, and each change needs a restart. Raise the standbys first, then the primary; lower in the reverse order.
 
 ## Timeouts

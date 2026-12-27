@@ -4,6 +4,16 @@
 
 A new version doubles what you run, test and document, and most consumers never move by themselves. Evolve additively, and keep a new major for the change you cannot avoid.
 
+Who deploys the callers decides which path is open (paths from [Kim and Dominte, 2025](https://newsletter.systemdesign.one/p/api-versioning)):
+
+| Path | Who pays | Fits |
+|---|---|---|
+| Change in place, additive only | nobody, but the old shape limits you | the default for everyone |
+| New version beside the old | the provider: every fix and security patch lands in each live version | outside consumers, held by SLAs, contracts or their own release cycles |
+| Break and make everyone upgrade | the consumers | one organisation owns both ends and can deploy together; or a security hole leaves no choice |
+
+A `/v1` in the path proves nothing. The authors describe APIs that renamed and removed fields for years and still said v1. This works only while the same company ships the clients, and fails with the first outside consumer. So tie the label to a rule that CI enforces (below) before an internal API becomes public.
+
 ## What breaks clients
 
 | Usually safe | Breaking |

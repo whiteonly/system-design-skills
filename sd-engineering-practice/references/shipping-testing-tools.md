@@ -108,6 +108,20 @@ Adoption checklist: does it solve *our* problem at *our* scale; licence (and his
 
 Supply chain: pin and lock versions, generate an SBOM, scan, verify signatures, delay brand-new releases by a few days, mirror critical packages.
 
+### Publishing your own project
+
+Tumblr's 2016 guidelines, [retold here](https://newsletter.systemdesign.one/p/open-source-guidelines) (2023), still hold: few dependencies, tested code, a small public API, a modest first release, attention to users, and documentation, a demo, legal and security clearance before launch. Turned into a sequence:
+
+1. **Decide why** (hiring, shared maintenance, a standard) and who has time for it. With no named maintainer, publish an article instead.
+2. **Separate it first.** Move the code to its own repository or module and use it from there internally. That exposes hidden links to private services and libraries.
+3. **Keep the surface small.** Everything public becomes a promise; mark the rest internal. Follow SemVer (`git-and-code-review.md`).
+4. **Clear it**: right to publish, licence, patents, trademark, licences of dependencies. Scan the *whole history* for secrets and customer data, or start with a clean history.
+5. **Launch with** a README that gets a stranger to a result in five minutes, a runnable demo, CONTRIBUTING, a private channel for security reports, and CI for outside contributions without access to secrets.
+6. **Serve two audiences**: people who want it to work as it is need defaults and docs; people who want to extend it need extension points.
+7. **Run it as a product**: triage time, release rhythm, and an honest "archived" label when you stop.
+
+Internal and public versions drift apart unless the company itself runs the public one. The same list, read backwards, is a quick test of a project you want to adopt.
+
 ## Standards worth knowing
 
 | Standard | Body | What to know in practice |

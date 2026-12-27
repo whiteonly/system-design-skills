@@ -114,6 +114,10 @@ Two nodes both believe they are primary and accept writes, and merging is manual
 - The primary steps down itself when it loses its lease, before others may act.
 - Semi-synchronous replication that times out falls back to asynchronous, so "no loss" quietly becomes "some loss". Alert on the fallback.
 
+### Accepting writes for an absent node
+
+Leaderless stores avoid failover for short outages: another node takes the write with a note for its owner and delivers it on return ([hinted handoff, 2023](https://systemdesign.one/hinted-handoff/)). It buys write availability during restarts and brief partitions, and pays with stale reads and extra load on the survivors. It covers hours, not lost nodes, which need repair or replacement. Sizing, replay storms and quorum effects are in sd-consistency-transactions, `quorums.md`.
+
 ### Failback
 
 Do not fail back automatically: flapping between sides is worse than either. Rebuild the old node as a fresh replica (it may hold writes nobody else has, so keep them for reconciliation), then switch in a planned window, or simply do not.
@@ -127,7 +131,7 @@ Do not fail back automatically: flapping between sides is worse than either. Reb
 
 ## Shrinking the blast radius
 
-**Cells.** Run k complete, independent copies of the stack and pin each customer to one. A bad deploy, poison tenant or overload stops at 1/k of users. This needs a very thin, very stable router, a way to move tenants, and discipline never to call across cells. Deploy cell by cell. Keeping each unit a small standard size also makes routine maintenance safe, which is why eBay (2017, above) shards in the application over many database clusters instead of growing one.
+**Cells.** Run k complete, independent copies of the stack and pin each customer to one. A bad deploy, poison tenant or overload stops at 1/k of users. This needs a very thin, very stable router, a way to move tenants, and discipline never to call across cells. Deploy cell by cell. Keeping each unit a small standard size also makes routine maintenance safe, which is why eBay (2017, above) shards in the application over many database clusters instead of growing one. Placement, router design, cell size against cost, release waves and moving a tenant are worked out in `sd-architecture-microservices`, `cells.md`.
 
 **Splitting by function** is the cousin that needs no customer directory. LinkedIn's main API, one codebase with 400+ engineers, 3 deploys a day and about 300 downstream services, let one bad endpoint hurt all. They deployed the *same* artifact as separate clusters per product area and routed by endpoint ([2017](https://engineering.linkedin.com/blog/2017/11/improving-resiliency-and-stability-of-a-large-scale-api)). One cluster later went down and the site stayed up. Two cautions: a failed area fails for *everybody*, unlike a cell; and real per-host capacity was 30% to 300% of the estimate, so measure it by removing hosts under real traffic. They sized each cluster for its peak during a data centre failover plus 20%.
 

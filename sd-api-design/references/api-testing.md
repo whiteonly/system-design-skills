@@ -15,6 +15,22 @@
 | Security | can it be abused | CI plus periodic pen test | ZAP, role-matrix tests |
 | Fuzz | does odd input crash it or break the schema | nightly | Schemathesis, RESTler, go-fuzz |
 | UI | does the client render what the API returns | per release | browser tests with mocked API |
+| Acceptance | is this what was agreed with the business | before a feature ships | examples written with the product owner |
+| Transport | HTTPS only, sound TLS versions and ciphers, valid chain | every deploy | testssl.sh, sslyze |
+| Compliance | is each legal duty met: retention, audit log, consent, erasure | per release | one named test per requirement |
+| Chaos | does the service degrade as designed when parts die | regularly, small scope first | fault injection, instance kills |
+
+Names multiply: one newsletter series counts 53 techniques ([part 1](https://newsletter.systemdesign.one/p/api-testing-types), [part 2](https://newsletter.systemdesign.one/p/types-of-api-testing)). Many are the same few tests aimed at another risk, so do not plan by name. Ask which failure would hurt, then pick the cheapest layer that shows it:
+
+| Gate | Run | On failure |
+|---|---|---|
+| Commit | unit, functional, contract | block the merge |
+| Merge | integration on critical workflows, regression, schema diff | block the release |
+| Deploy | smoke (health, login, one read), TLS scan | stop, run nothing else, roll back |
+| Night | fuzz, long integration and load scenarios | ticket with an owner |
+| Quarter or launch | stress, chaos, penetration test | fix before launch |
+
+Smoke tests show that the API *answers*, not that the answer is right. That is why they come first in a pipeline and are never enough alone.
 
 ## Where to put the effort
 
@@ -36,6 +52,8 @@ Validate both ways in every test run: responses match the OpenAPI document, and 
 ## Authorisation matrix tests
 
 Generate them: for each operation × role × ownership (own, same tenant, other tenant, anonymous), assert allow or deny from a table. New operations without a row fail the build. This catches the top API vulnerability, which scanners mostly miss.
+
+The deny rows carry the value. A green test that Ann can read her own order says nothing about Bob reading it, a point also made in [this concepts article](https://newsletter.systemdesign.one/p/api-concepts-every-software-engineer-should-know).
 
 ## Property-based and fuzz testing
 
@@ -66,6 +84,12 @@ export default () => http.get('https://staging.example.com/v1/orders?limit=20');
 ## Failure injection
 
 Add latency, connection resets, 503s and truncated bodies between service and dependency (Toxiproxy, mesh faults). Verify: deadlines hold, retries stop, partial results appear, and duplicates do not. The highest-value case is *dropping the response after commit*, which proves your idempotency.
+
+Good first experiments are small: kill one instance, or add 200 ms to one dependency, in staging, with a stated expectation and a stop button. Widen the scope only when the results stop surprising you. Method and safety rules: sd-reliability.
+
+**What security tools do and do not cover.** Scanners find injection patterns, weak TLS and known CVEs. Point them at *every* input: path segments, headers and sort fields as well as the body. Flaws in the business flow, such as a discount applied twice or two harmless bugs that combine, usually need a person. That is what a penetration test buys, and it is a snapshot: it ages with your next release.
+
+**Compliance as tests.** Turn each duty into an assertion, e.g. "30 days after an erasure request, no store returns this user". *Source correction:* part 2 puts the possible GDPR cost at up to 4% of worldwide yearly revenue. For the most serious breaches the cap is 4% or 20 million euros, *whichever is higher* (recalled), so low revenue does not make the risk small.
 
 ## Testing special cases
 

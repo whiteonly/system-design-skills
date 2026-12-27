@@ -1,6 +1,6 @@
 # Stock exchange and matching engine design
 
-Contents: requirements, components, order life, sequencer and determinism, matching engine, order types, low-latency techniques, market data, high availability, risk and settlement, broker side, sizing, failure modes, monitoring, going deeper.
+Contents: requirements, components, order life, sequencer and determinism, matching engine, order types, low-latency techniques, thread hand-off and ring buffers, market data, high availability, risk and settlement, broker side, sizing, failure modes, monitoring, going deeper.
 
 System design only, not trading advice.
 
@@ -9,6 +9,8 @@ System design only, not trading advice.
 Functional: place, cancel, replace orders; match by price then time; publish market data; report executions; pre-trade risk. Non-functional: **fairness** (same rules and same view for all), **determinism** (same input, same output), low and *stable* latency (p99.9 matters more than the mean), no lost or invented trades, availability during trading hours.
 
 Clarify first: a real exchange (microseconds, members connect directly), a crypto venue (24x7, custody and balances inside, usually milliseconds), or a broker (no matching: routes orders to venues). They are different systems.
+
+One three-part newsletter series on exchange design mixes them: a gateway with wallets and retail WebSockets is a crypto venue, while FIX, ITCH and co-location belong to an equity exchange. Its public parts are used below: [part 1](https://newsletter.systemdesign.one/p/stock-exchange-system-design), [part 2](https://newsletter.systemdesign.one/p/disruptor-pattern), [part 3](https://newsletter.systemdesign.one/p/system-design-stock-exchange) (November-December 2025).
 
 ## Exchange components
 
@@ -39,6 +41,10 @@ The sequencer turns concurrent input into one numbered log. The engine is then a
 
 Determinism rules: no wall clock in the engine (time arrives *inside* events), no random numbers, no iteration over unordered maps, integer prices in ticks, no floating point, single thread, configuration changes and timers also arrive as events, same binary version on replay or versioned behaviour switches.
 
+**One sequence per book, not per message type.** Part 1 gives new orders, cancels and trades separate queues, each with its own numbers. For *input* that breaks the design: with "sell 100" as number 57 in one stream and "cancel" as number 12 in another, nothing says which came first, and two replays can disagree on whether a trade happened. Everything that changes a book (new, cancel, replace, halt, timer) needs one order. Separate numbering is fine for independent *outputs*, such as public trades and private reports, if each output also carries the input sequence that caused it.
+
+A sequence number is not itself an exactly-once guarantee, as the article puts it. It lets a receiver notice gaps and drop repeats; the receiver has to do so and remember its position durably.
+
 Snapshot book state every N events with its sequence number. Recovery = snapshot + tail. At 1 M events/s of replay speed, 300 M events of a full day would take 300 s, so snapshot at least every 10 M events (about 10 s).
 
 ## Matching engine
@@ -53,7 +59,7 @@ Order book structure per symbol:
 | Array indexed by tick around the mid + intrusive list | O(1), scan or bitmap for the next level | O(1) | O(1) | Fastest; needs a bounded range and re-centring |
 | Heap | O(1) | O(log n) | Poor without lazy deletion | Interview answer only |
 
-Most orders are cancelled rather than filled, so optimise cancel: map order ID -> node, doubly linked list, unlink in O(1). Pre-allocate orders in a pool.
+Most orders are cancelled rather than filled: part 1 of the series gives a message mix of about 50% new orders, 40% cancels and only 2% executions. So optimise cancel: map order ID -> node, doubly linked list, unlink in O(1). Pre-allocate orders in a pool.
 
 ```python
 from collections import OrderedDict
@@ -150,7 +156,53 @@ Illustrative one-box budget: NIC receive 1 us, decode and validate 1, risk 1, se
 
 **Source clarification.** "No disk" does not mean "no durability". A memory-backed ring disappears with the machine. Before acknowledging, either replicate to one or more peers' memory in independent failure domains, or write to persistent memory/NVMe; write the log to disk asynchronously behind that. A single giant server with neither will lose acknowledged orders.
 
+### Passing events between threads
+
+| Hand-off | What goes wrong on the hot path |
+|---|---|
+| Mutex around shared state | Waiting threads are descheduled, so the tail grows with contention. Part 2 estimates 10x slower with one lock and up to 100x with many threads |
+| Compare-and-swap on a hot counter | Retries burn CPU when many threads write the same word |
+| Bounded blocking queue | Producers and consumers fight over head, tail and size, often on the same 64-byte cache line; it is nearly always full or empty |
+| Kafka, RabbitMQ | Serialisation, buffering and network: milliseconds. Right for reporting and surveillance *behind* the sequencer |
+| Ring buffer with one writer per field (Disruptor) | Little contention, but it occupies cores and its size is fixed |
+
+How the **Disruptor** pattern works: a pre-allocated circular array whose size is a power of two, and a counter per producer and consumer, each alone on its cache line. A producer claims the next slot, fills it and publishes by advancing its sequence. Each consumer reads up to the published number and advances only its own. Every consumer sees *every* event, so journal, replication and matching read the same slot without copies, and a consumer that is behind catches up in a batch. The 6 million events/s in part 2's title refers to designs of this kind on one machine, not to a distributed system.
+
+```
+input ring:  receive -> [ journal | replicate | decode ]  -> match -> output ring -> reports, market data
+                          run in parallel                     waits for all three
+```
+
+**Source corrections to part 3.** (1) It calls the steps independent and says that consumers never block each other. The matching step must wait for journal, replica and decode, or it acts on orders that a crash would lose. The slowest *gating* consumer also stops the producer once the ring is full. (2) It lets a slow client's backpressure fill the ring. That would make one client slow down everyone; give each session its own bounded output buffer and disconnect or conflate when it fills. (3) "Lock-free" holds strictly for a single producer; several producers claim slots with an atomic instruction.
+
 **Backpressure**: consumers that fall behind must not stall the ring. Critical consumers gate the producer; non-critical ones are allowed to be lapped and recover from the log.
+
+## Protocols and gateway
+
+| Protocol | Use | Note |
+|---|---|---|
+| FIX tag=value | Orders from institutions and brokers | Text, self-describing, universal, slower to parse |
+| FAST | Compressed binary FIX for market data | Saves bandwidth, costs decoding; newer feeds prefer fixed layouts (SBE) |
+| OUCH, ITCH | Nasdaq-style binary order entry and full-depth feed | Fixed fields, no text parsing |
+| REST, WebSocket | Retail users to a broker or crypto venue | Not for co-located members |
+
+Gateway duties: session and per-client sequence check, authentication, validation, throttling, translation to the internal format, and shielding the engine from malformed traffic.
+
+**Gateway fairness.** When members could choose among many gateways of uneven speed, some flooded the slower ones or raced for the fastest (part 3). The answer is one entry point per market segment and client class, so that arrival there fixes the order. This conflicts with "many gateways behind a load balancer", which part 3 also proposes. For a retail API scale out freely. For a fairness-sensitive venue use one active gateway per segment with a standby.
+
+**Source correction**: part 3 allows one outstanding order per client to keep order strict. Real members hold thousands of open orders. What you need is one ordered session per client, with messages applied in session sequence.
+
+### Balances on the order path (crypto venue or broker)
+
+Two orders of one user must not both spend the same balance. Part 3 recommends row locks in a SQL database.
+
+| Approach | Correct? | Use |
+|---|---|---|
+| Read, compute, write in application code | No | Never |
+| `UPDATE account SET available = available - :x, held = held + :x WHERE user_id = :u AND available >= :x` | Yes; zero rows means insufficient funds | Broker or modest venue: thousands of orders/s, milliseconds |
+| Single-writer risk thread per user partition, in memory, fed by the sequenced log | Yes | High rate; database is updated afterwards from the same log |
+
+**Source correction**: it also says a `ConcurrentHashMap` cannot protect read-modify-write. Separate `get` and `put` calls indeed do not; `compute` and `merge` are atomic for one key. They still give no durability and no atomic change across two accounts. A database call inside the microsecond path of an exchange defeats the ring buffer around it, so the two halves of part 3 belong to different venues.
 
 ## Market data
 

@@ -1,6 +1,6 @@
-# Sources (94 links)
+# Sources (101 links)
 
-Every link the seven source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-101
 
@@ -150,3 +150,21 @@ Links the repos mention in passing: product pages, definitions and further readi
 
 - [Redis](https://redis.io)
 - [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/reliability-pillar/plan-for-disaster-recovery-dr.html)
+
+## system-design-academy
+
+Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part only" means the rest is behind a sign-up or paywall and was not read.
+
+
+### System design case study
+
+- [How Netflix Uses Chaos Engineering to Create Resilience Systems](https://newsletter.systemdesign.one/p/chaos-engineering)
+- [This Is How Stripe Does Rate Limiting to Build Scalable APIs](https://newsletter.systemdesign.one/p/rate-limiter)
+- [How Stripe Prevents Double Payment Using Idempotent API](https://newsletter.systemdesign.one/p/idempotent-api) (public part only)
+
+### System design fundamentals
+
+- [Gossip Protocol](https://systemdesign.one/gossip-protocol/)
+- [Hinted Handoff](https://systemdesign.one/hinted-handoff/)
+- [What Is High Availability](https://newsletter.systemdesign.one/p/what-is-high-availability) (public part only)
+- [Rate Limiting Strategies Explained](https://newsletter.systemdesign.one/p/rate-limiting)

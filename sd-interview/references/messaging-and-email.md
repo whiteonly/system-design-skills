@@ -8,6 +8,10 @@ Designs: WhatsApp-type chat, a small chat on Redis, Facebook chat and presence, 
 
 **Estimates.** 50M daily users x 40 messages = 2 billion a day: 23k/s, peak 70k/s. At 100 B of text plus 100 B of metadata: 400 GB a day, 1.2 TB with three copies. Media: 5% of messages x 100 KB = 10 TB a day. Connections: 25M at peak; 250k per server gives 100 servers plus zone headroom. The source of load is connections and fan-out, not message bytes.
 
+At WhatsApp scale, for comparison: the [2025 walk-through](https://newsletter.systemdesign.one/p/whatsapp-system-design) assumes 500M daily users x 20 messages = 10 billion a day, 115k/s on average, 350-500k/s at peak, 10 TB a day at 1 KB each, and 50M open connections. Most of that is deleted from the server soon after delivery, so what you store is the undelivered part (30 days) plus whatever history the product keeps.
+
+> Source correction: it then takes 10 KB/s per open connection and gets 500 GB/s. Its own message rate says otherwise: 115k/s x 1 KB, in and out, is about 0.23 GB/s on average and about 1 GB/s at peak. Idle connections cost memory and heartbeats, not bandwidth.
+
 **Data model.**
 
 ```
@@ -42,13 +46,25 @@ client <=> connection servers <-> session registry
 media: client -> presigned upload -> object store; the message carries key, hash, thumbnail
 ```
 
-Connection servers hold sockets and nothing else, so they change rarely. Business logic deploys behind them without dropping connections.
+Connection servers hold sockets and nothing else, so they change rarely. Business logic deploys behind them without dropping connections. They come and go, so they register themselves: address, region and capacity in a service registry with a health check, and the load balancer follows that list ([example with Consul: heartbeat every 10 s, removed after 30 s](https://newsletter.systemdesign.one/p/whatsapp-system-design)).
+
+> Source corrections: (1) that article acknowledges the sender first and puts the message in the queue afterwards. A crash between the two loses a message shown as "sent", against its own requirement. Acknowledge after the log has it on several replicas. (2) WebSocket does not need a layer 4 balancer; common layer 7 proxies pass the upgrade. What matters is a long idle timeout and slow draining. (3) It uses a client heartbeat of 30 s in one place and 5 s in another. For 50M connections that is 1.7M/s against 10M/s, so the choice matters.
 
 **Deep dive 1: ordering and duplicates.** Clocks on phones are unreliable, so the server assigns a sequence per conversation: a conditional increment of `last_seq` on the partition that owns the conversation. Total order inside a conversation is enough; a global sequence would be a bottleneck with no product benefit. The client creates `client_msg_id`; a unique constraint on `(conv_id, client_msg_id)` makes retries safe. Delivery is at-least-once, and the receiver drops a `seq` it already has. A gap in `seq` tells the client to fetch the missing range.
 
 > Source correction: a queue with best-effort ordering does not give the order that chat needs, and a broker does not give end-to-end exactly-once. Order comes from the per-conversation sequence, and exactly-once *effect* from the IDs.
 
-**Deep dive 2: finding the recipient.** The registry maps user to server with a TTL refreshed by heartbeats. Two routing choices: look up and call the right server directly (precise, needs a fresh registry), or publish to a per-server topic (simpler to retry). If the entry is stale, the target server answers "not here" and the worker falls back to inbox plus push. The message is already durable, so no path loses it.
+**Deep dive 2: finding the recipient.** The registry maps user to server with a TTL refreshed by heartbeats. Routing choices: look up and call the right server directly (precise, needs a fresh registry), publish to a per-server topic (simpler to retry), or publish to a per-user channel. If the entry is stale, the target server answers "not here" and the worker falls back to inbox plus push. The message is already durable, so no path loses it.
+
+The [second part of that walk-through](https://newsletter.systemdesign.one/p/design-a-chat-system) (2025) compares the ways for servers to reach each other:
+
+| Way | Verdict there | Remember |
+|---|---|---|
+| Kafka topic per user | No: at an assumed 50 KB per topic, 1 billion users is 50 TB of metadata | Kafka is for thousands of busy topics |
+| Hash the user to a fixed server | Works, no registry | Every server talks to every other; adding a server moves live connections |
+| Redis Pub/Sub channel per user | Its choice: the server holding Bob subscribes to `user:bob` | At-most-once, so it carries only the live copy |
+
+With per-user channels, subscribe *before* reading the inbox when a device connects, then merge by `seq`; the other order leaves a gap. "Nobody was listening" is your signal to send a push. `PUBLISH` returns the number of receivers, but in a Redis Cluster it counts only those on the same node, so use sharded Pub/Sub or the registry for that decision.
 
 **Deep dive 3: groups.** For groups up to about 1,000, write once to the conversation and fan out *pointers* to member devices. For channels with 100k members, do not write per-member inboxes: online members subscribe, others pull from `last_read_seq` on open.
 
@@ -56,9 +72,15 @@ Connection servers hold sockets and nothing else, so they change rarely. Busines
 
 **Deep dive 4: several devices and offline.** Each device has its own cursor. On reconnect it sends `{conv_id: last_seq}` for changed conversations and gets the difference. Delete from an inbox only on acknowledgement. Expire undelivered items after a stated period, such as 30 days.
 
-**Deep dive 5: presence and last seen.** 25M heartbeats every 30 s is 833k/s. Handle them on the connection server; write to the shared store only on change plus a slow refresh. Send presence only to people with that chat open, not to all contacts: a user with 500 contacts who flaps on a train would otherwise trigger thousands of updates. Wait about 10-30 s before announcing "offline". For *last seen*, let the client mark each request as made by the person or by the app: a background poll or a delivery receipt must not make somebody look awake ([course](https://interviewready.io/learn/system-design-course/whats_app_system_design/system_requirements)). Presence is also the first thing to drop under load, for example at New Year.
+**Storage writers.** Consumers read the log in batches, group by partition, write, and only then commit the offset. A crash repeats a batch, which is harmless when the row key is `(conv_id, seq)`. Send broken messages to a dead-letter queue so they do not block the rest. Alert on lag in *seconds*: the article's threshold of 10,000 messages is a tenth of a second of traffic at 115k/s.
 
-**Deep dive 6: end-to-end encryption.** The server stores ciphertext and public keys. Each device publishes identity and one-time prekeys; pairs use the Double Ratchet, groups use sender keys. Consequences to state: no server-side search, no server-side media transcoding, and abuse reports must carry content from the client. (`sd-security-identity`)
+> Source correction: the article batches 1,000 messages per database shard and says that Cassandra applies such a batch as all or nothing. That holds in full only inside one partition. A logged batch over many partitions gets there eventually, without isolation, and loads one coordinator. Send concurrent single-partition writes instead. There is also no "duplicate key" error to catch, since an insert overwrites.
+
+**Deep dive 5: presence and last seen.** 25M heartbeats every 30 s is 833k/s. Handle them on the connection server; write to the shared store only on change plus a slow refresh. Send presence only to people with that chat open, not to all contacts: a user with 500 contacts who flaps on a train would otherwise trigger thousands of updates. Wait about 10-30 s before announcing "offline". For *last seen*, let the client mark each request as made by the person or by the app: a background poll or a delivery receipt must not make somebody look awake ([course](https://interviewready.io/learn/system-design-course/whats_app_system_design/system_requirements)). Presence is also the first thing to drop under load, for example at New Year. The full design, with timers, flapping and hand-over between servers, is in `live-interaction.md`.
+
+**Deep dive 6: end-to-end encryption.** The server stores ciphertext and public keys. Each device publishes identity and one-time prekeys; pairs use the Double Ratchet, groups use sender keys. The initial key exchange uses the recipient's identity key, one signed prekey that is replaced from time to time, and a one-time prekey taken from a stock that the device refills; that is what lets Alice write while Bob is offline. For one-to-one chats encrypt once per recipient *device*, which includes the sender's other devices. For groups, each sender distributes a sender key once, then encrypts each message a single time; replace it when somebody leaves. Consequences to state: no server-side search, no server-side media transcoding, and abuse reports must carry content from the client. (`sd-security-identity`)
+
+> Source corrections to the [encryption part](https://newsletter.systemdesign.one/p/design-a-chat-system): "100 signed prekeys" mixes two kinds; it is one signed prekey and a batch of one-time ones. Message keys advance with every message, but a new Diffie-Hellman step comes only when the conversation changes direction. Push previews are possible: the app decrypts on the device before showing the alert. And its storage service extracts mentions and links and feeds a search index, which cannot be done on ciphertext. Say early whether the design is encrypted end to end, because it removes boxes from the diagram.
 
 **Bottlenecks and failures.**
 
