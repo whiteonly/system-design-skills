@@ -1,11 +1,13 @@
 ---
 name: system-design
-description: "Entry point for system design work that spans several areas: designing a whole system, reviewing an architecture, planning for growth, or finding which part of a design is weak. Use when someone asks how to build or scale an app, service or platform, or shares an architecture for critique, even if they never say system design. Picks and combines the 21 sd-* skills. For a question about one area, such as caching or sharding, go straight to that skill."
+description: "Entry point for system design work that spans several areas: designing a whole system, reviewing an architecture, planning for growth, or finding which part of a design is weak. Use when someone asks how to build or scale an app, service or platform, or shares an architecture for critique, even if they never say system design. Picks and combines the 21 sd-* skills. For a guided, step-by-step design with a saved document use system-design-workflow; for one area, such as caching or sharding, go straight to that skill."
 ---
 
 # System design
 
 This skill holds the end-to-end process and a map. The depth lives in the `sd-*` skills. Load the two to four that carry the hardest decisions in the problem, not all of them: context spent on easy parts is lost to the hard ones.
+
+If the user wants to be walked through a design, or wants a design document at the end, use `system-design-workflow` instead: it follows the same process with stops, a saved file and a review.
 
 If a named skill is not installed, continue from your own knowledge and say so.
 
