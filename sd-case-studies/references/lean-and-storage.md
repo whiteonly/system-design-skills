@@ -2,7 +2,7 @@
 
 Tags: [V] opened and checked December 2026, [S] secondary, [R] recalled.
 
-Contents: Stack Overflow, Levels.fyi, Khan Academy, Figma, Dropbox (early design, leaving S3, sync engine), Others
+Contents: Stack Overflow, Levels.fyi, Khan Academy, Figma, Canva (media metadata), Dropbox (early design, leaving S3, sync engine), Others
 
 ## Stack Overflow: what it really ran on
 
@@ -123,6 +123,33 @@ Lesson: sharding late under pressure removes options. Track months of runway for
 > Source note: the guide's "3 million monthly users" and "200% since 2018" are early figures and do not match the period of the sharding work. Do not quote them as current.
 
 A later Figma post describes [replacing PgBouncer with their own pooler, PGKeeper](https://www.figma.com/blog/pgkeeper-building-the-bouncer-we-needed-for-postgres/), citing its single-threaded design [S].
+
+## Canva: media metadata from MySQL to DynamoDB
+
+Source: [Canva's engineering post, November 2022](https://www.canva.dev/blog/engineering/from-zero-to-50-million-uploads-per-day-scaling-media-at-canva/) [V]. The media service stores one record per photo or graphic (owner, status, metadata, where the files are), not the files. At publication: over 100 million monthly users, 25 billion user-uploaded media, 50 million more each day (579/s on average).
+
+**What hurt on RDS MySQL, about 2017, near 1 billion media** [V]: schema changes took days, and with gh-ost still up to six weeks; MySQL 5.6 replication capped writes to the replicas; the volume was near its 16 TB limit of that time, and each enlargement added a little I/O latency; ext3 capped a table file at 2 TB; restarts needed downtime because the buffer pool had to be warm.
+
+**Buying time first** [V]: often-changed metadata moved into one JSON column with a schema owned by the service; foreign keys removed; tables denormalised; repeated text such as bucket names shortened; fewer updates per import; finally simple sharding by media ID. That made the main request, loading by ID, fast, and "all media of this user" a query to every shard.
+
+**The live migration** [V]
+
+```text
+create / update  → MySQL (truth) → "media 42 changed" → high-priority queue ┐
+read of media 42 → MySQL         → "media 42 was read" → low-priority queue  ├→ worker: read 42 from MySQL primary,
+scan, newest first, only while the low queue is nearly empty ───────────────┘            write DynamoDB if different
+```
+
+- **The message carries the ID, not the change.** The worker always copies the *current* row, so messages may repeat, arrive in any order or wait. No ordered log and no binlog parser were needed.
+- **Hot data first.** Recent media get most reads, so copying what is created, changed or read took load off MySQL early.
+- **Prove, then switch.** Dual reads with comparison; then reads from DynamoDB with MySQL as fallback for missing items. Lists by owner had to wait until the scan had finished, because a partial list looks complete.
+- **Writes moved last**, using conditional and transactional writes to keep the old guarantees. The run book was rehearsed in development and staging, and a flag could return reads to MySQL within seconds. They report no downtime or errors, and lower latency (a chart, no figures).
+
+**What it cost** [V]: a schema change or backfill is now a tested parallel-scan program; no ad-hoc SQL, so changes stream to a warehouse; composite index keys are built by joining strings by hand. It costs less than the RDS clusters did. Asked again, they would strongly consider hosted distributed SQL (Spanner, CockroachDB).
+
+**Our reading** [R]: two workers can handle the same ID at once, and the one that read earlier may write later. Make the copy conditional on a version or update time. The flag covers reads; once writes go only to the new store, returning loses them unless you copy backwards, and the post does not say that they did.
+
+**When it transfers**: almost all access is by ID, records rarely change, and new query types are rare. Figma, above, had the same size problem with relational queries and stayed on Postgres. The queue of IDs transfers to any store.
 
 ## Dropbox: the early design
 

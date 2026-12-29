@@ -1,6 +1,6 @@
-# Sources (69 links)
+# Sources (70 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-101
 
@@ -106,3 +106,11 @@ Every link the eight source repos list for this topic, grouped as they group the
 - [LogDevice: Distributed Data Store for Logs at Facebook](https://code.facebook.com/posts/357056558062811/logdevice-a-distributed-data-store-for-logs/)
 - [LogFeeder: Log Collection System at Yelp](https://engineeringblog.yelp.com/2018/03/introducing-logfeeder.html)
 - [DBLog: Generic Change-Data-Capture Framework at Netflix](https://medium.com/netflix-techblog/dblog-a-generic-change-data-capture-framework-69351fb9099b)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### Distributed System and Microservices
+
+- [Distributed Tracing](https://www.dynatrace.com/news/blog/what-is-distributed-tracing/)

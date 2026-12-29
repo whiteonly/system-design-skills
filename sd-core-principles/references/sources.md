@@ -1,6 +1,6 @@
-# Sources (272 links)
+# Sources (279 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -345,3 +345,23 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 - [10 System Design Patterns](https://newsletter.systemdesign.one/p/system-design-patterns) (public part only)
 - [Scalability Patterns - Part 1](https://newsletter.systemdesign.one/p/scalability-patterns-system-design) (public part only)
 - [50 System Design Tradeoffs](https://newsletter.systemdesign.one/p/system-design-tradeoffs) (public part only)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### Awesome System Design Resources
+
+- [System Design was HARD until I Learned these 30 Concepts](https://blog.algomaster.io/p/30-system-design-concepts)
+
+### Core Concepts
+
+- [Scalability](https://algomaster.io/learn/system-design/scalability)
+- [Latency vs Throughput vs Bandwidth](https://algomaster.io/learn/system-design/latency-vs-throughput)
+
+### System Design Tradeoffs
+
+- [Top 15 Tradeoffs](https://blog.algomaster.io/p/system-design-top-15-trade-offs)
+- [Vertical vs Horizontal Scaling](https://algomaster.io/learn/system-design/vertical-vs-horizontal-scaling) (same page as Scalability)
+- [Stateful vs Stateless Design](https://blog.algomaster.io/p/stateful-vs-stateless-architecture)
+- [Latency vs Throughput](https://aws.amazon.com/compare/the-difference-between-throughput-and-latency/)

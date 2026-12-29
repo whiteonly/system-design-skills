@@ -1,6 +1,6 @@
 # Load balancer layers, forwarding modes and topologies
 
-Contents: What a load balancer is for · Use cases · L4 vs L7 · L4 forwarding modes · Building an L4 tier · Tiered topology · Where to put the balancer · Hardware, software, cloud · Choosing a cloud load balancer · Load balancer vs reverse proxy vs API gateway · Sizing · Failure modes · Monitoring
+Contents: What a load balancer is for · Use cases · L4 vs L7 · L4 forwarding modes · Building an L4 tier · Tiered topology · Where to put the balancer · Hardware, software, cloud · Choosing a cloud load balancer · Load balancer vs reverse proxy vs API gateway · Sizing · Worked design: 1 million requests/s · Failure modes · Monitoring
 
 ## What a load balancer is for
 
@@ -177,6 +177,32 @@ Work out four numbers separately; the smallest headroom wins.
 Example: 60,000 req/s peak, 20 KB responses, one TLS handshake per 20 requests.
 - Handshakes: 3,000/s. Egress: 60,000 x 20 KB x 8 = 9.6 Gbit/s.
 - If a proxy node benchmarks at 20,000 req/s and you run at 60% (12,000), you need 5 nodes; for one zone of three to be lost, 5 must survive, so 8 nodes at 3/3/2 (losing 3 leaves 5).
+
+## Worked design: 1 million requests/s
+
+A common interview brief, from this [load balancer design lesson](https://algomaster.io/learn/system-design-interviews/design-load-balancer) (2026): 1 million req/s at peak, 2 KB in, 10 KB out, 500 ms per request, 1,000 backends, L4 and L7, TLS ended at the balancer, 99.99%. Its architecture (listener, routing engine, pools, health checker, config store) is sound. Its estimate concludes that bandwidth is the limit and memory is no concern. Redone with the four numbers above:
+
+| Quantity | Lesson | Recomputed for the L7 tier |
+|---|---|---|
+| Bandwidth | 12 GB/s in total, about 96 Gbit/s | a proxy carries each byte twice: 12 GB/s received **and** 12 GB/s sent, so 96 Gbit/s in each direction |
+| Connections | 1M x 0.5 s = 500,000 | that is requests *in flight*. Clients that send one request per 10 s over keep-alive hold 10 million open |
+| Memory | 500 bytes each, 250 MB | true for an L4 flow entry. At 50 KB per TLS connection, 10 million need 500 GB across the fleet |
+| Handshakes | not counted | at one per 20 requests, 50,000/s. At 3,000 per core that is 17 cores |
+| Nodes | "several" | by bandwidth, 25 Gbit/s cards at 60%: 96 / 15 = 6.4, so 7. By requests, using the lesson's own rough 100,000 req/s per L7 node at 60%: 1M / 60,000 = 16.7, so **17** |
+
+So request processing decides, not bandwidth. To lose one of three zones and keep 17, run 9 per zone, 27 in all. The per-node figures are assumptions, so benchmark before buying.
+
+Then check the promises:
+
+- **"Detect failure within seconds."** Checks every 5 s, 3 s timeout, 3 failures: up to 18 s. Each backend serves 1,000 req/s, so one death can hit 18,000 requests. Passive ejection and a retry on connect failure close that gap; faster probes alone do not.
+- **Probe load.** 200/s holds for one checker. If all 27 nodes probe for themselves it is 5,400/s, or 5.4/s per backend. That is acceptable, and it avoids a central checker whose own network fault marks everything down.
+- **Sticky sessions.** The lesson keeps the session-to-backend map in Redis for active-active nodes. That is up to 1 million lookups/s on the hot path, against its own rule that routing must not cross the network. A signed cookie naming the backend, or a consistent hash that all nodes compute alike, needs no store.
+
+**The control plane is where designs are thin.** Keep *desired* state (address, weight, enabled, draining) apart from *observed* state (health as seen by each node). Then:
+
+- Removing a backend is a process: `202` and state `draining`, then `removed` when in-flight work ends or the deadline passes. An immediate `200` with a count of drained connections cannot be true yet.
+- Version each config and update by compare-and-set, so two deploy jobs cannot overwrite each other. Roll out node by node, and report the version each node runs.
+- Nodes keep serving from the last good config when the store is down. Refuse a push that empties a pool or removes more than, say, 30% of it without an explicit override.
 
 **Conntrack** on Linux boxes in the path: size `nf_conntrack_max` for (new flows/s x timeout) + concurrent. 5,000 short flows/s with 120 s TIME_WAIT entries hold 600,000 entries.
 

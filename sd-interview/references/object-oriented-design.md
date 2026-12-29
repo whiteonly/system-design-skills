@@ -4,6 +4,8 @@ The round asks for classes, relations and working code for something that fits i
 
 Contents: [Method](#method-for-an-object-oriented-round) · [Parking lot](#design-a-parking-lot) · [Call centre](#design-a-call-center) · [Cards](#design-a-deck-of-cards) · [Hash map](#design-a-hash-map) · [LRU cache](#design-an-lru-cache) · [Chat server](#design-a-chat-server) · [Circular array](#design-a-circular-array) · [Corrections](#errors-to-avoid-from-the-source-solutions)
 
+A vending machine, with exact change and a money invariant, is in [object-oriented-more.md](object-oriented-more.md).
+
 ## Method for an object-oriented round
 
 1. **Clarify** (3-5 min). Who acts, what are the main use cases, what are the limits? One thread or many? Which rule is likely to change?

@@ -118,8 +118,8 @@ Rules that flip the default:
 | Style | Shape | Best at | Pays with |
 |---|---|---|---|
 | Layered / n-tier | Horizontal layers, dependencies point down | Simple CRUD, familiar | Feature changes touch every layer; drifts to mud ([more](code-architecture.md)) |
-| Client-server | Many clients, authoritative server | Central control of state | Server is bottleneck and failure point unless replicated |
-| Peer-to-peer | Nodes are both client and server | Bandwidth scaling, no owner | Discovery, NAT traversal, churn, trust |
+| Client-server | Many clients, authoritative server | Central control of state | Server is bottleneck and failure point unless replicated ([thin or thick client](code-architecture.md)) |
+| Peer-to-peer | Nodes are both client and server | Bandwidth scaling, no owner | Discovery, NAT traversal, churn, trust ([more](peer-to-peer.md)) |
 | Pipeline (pipes and filters) | Stages, one-way flow | ETL, media, compilers | Poor for interaction; error handling across stages |
 | Microkernel / plugin | Small core plus extensions via stable API | IDEs, browsers, per-customer variation | Core API is nearly frozen; plugins can harm the core unless sandboxed |
 | Modular monolith | Domain modules in a process | Most products | Needs enforced boundaries |

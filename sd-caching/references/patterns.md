@@ -49,6 +49,8 @@ Costs: a miss is three sequential steps (lookup, load, store). Do the store asyn
 
 > Source correction: the widely copied sample passes a format string and the ID as two arguments to `cache.get`, so it never builds the right key, and it stores without a TTL. Always set a TTL, even when you invalidate explicitly: it is what bounds the damage when an invalidation is lost.
 
+> Source correction: the read function in a 2026 [lesson on caching strategies](https://algomaster.io/learn/system-design/caching-strategies) stores the database result even when it is empty, then tests the cached value with `is not None`. If the client library returns the stored empty value as `None`, a missing product looks like a miss each time and always reaches the database. The `NEGATIVE` marker above prevents that. The same lesson describes write-through as cache first, database second; see the correction under [Write-through](#write-through).
+
 **Write side: database first, then delete.** Delete rather than set, because:
 - two concurrent writers can apply database and cache updates in opposite orders and leave the older value cached (race R3);
 - deleting twice is harmless;

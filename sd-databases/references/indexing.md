@@ -76,6 +76,11 @@ CREATE INDEX ON orders (tenant_id, status, created_at DESC) INCLUDE (total, id);
 
 Placing `total` before `created_at` would narrow the scan but force a sort of every match. That is better when the range is very selective, and worse when many rows match and the limit is small. ESR is a strong default, not a law.
 
+> Source corrections, to a 2026 [lesson on indexes](https://algomaster.io/learn/system-design/indexing) that is otherwise a clear introduction:
+> - It orders composite columns as equality, range, then sort. With a range in front of the sort column, entries are in date order only *within* each range value, so the engine must sort. Its own worked index (customer, status, date) has no range filter and hides the difference.
+> - It selects January with `BETWEEN '2026-01-01' AND '2026-01-31'`. On a column with a time of day that stops at the first instant of the 31st and loses nearly the whole day. Use `>= '2026-01-01' AND < '2026-02-01'`.
+> - It covers a lookup by primary key by indexing `(id, email, signup_date)`. That saves at most one heap page in Postgres and nothing in InnoDB, where the primary key already holds the row. Covering pays on range reads, where it can save a fetch *per row*.
+
 Selectivity order among *equality* columns does not matter for that query. Put first the column that other queries also use alone. `(a, b)` makes `(a)` redundant.
 
 Leading column missing: the index is usable only through a full index scan or **skip scan** (Oracle, MySQL 8.0.13+ in limited forms, PostgreSQL 18+), which is efficient when the skipped column has few distinct values.

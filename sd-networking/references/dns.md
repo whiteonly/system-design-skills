@@ -38,6 +38,7 @@ Query types: **recursive** (caller wants the final answer), **iterative** (calle
 **Source corrections**
 - "13 root servers" means 13 names and address pairs. ICANN runs one of them; IANA, an ICANN function, manages the root zone's contents and delegates TLDs to registries rather than running them.
 - Introductions still say there are 13 root servers across the world, reached by distance, and that the ISP runs the resolver ([example, 2025](https://newsletter.systemdesign.one/p/what-is-a-dns-server-and-how-does-it-work)). The resolver may be anyone's, and it usually prefers the root address that has answered *fastest*; anycast routing then picks the site.
+- A [2025 explainer](https://blog.algomaster.io/p/how-dns-actually-works) says traffic can be spread with multiple CNAMEs. A name holds **one** CNAME and no other data beside it (DNSSEC records aside), so providers with "weighted CNAMEs" return a single one per answer. Several A records are legal, but they spread *clients*, not load, and keep sending people to a dead server until something withdraws its address.
 - `.test` is reserved for testing and does not exist in the root.
 
 Transport: UDP 53 first. Classic replies are limited to 512 bytes; EDNS0 advertises more, and 1,232 bytes is the recommended size to avoid fragmentation. A truncated reply sets the TC flag and the client retries over TCP. Firewalls that allow only UDP 53 therefore break large answers (many records, DNSSEC) and nothing else, which makes the fault hard to spot.

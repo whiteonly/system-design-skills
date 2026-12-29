@@ -16,6 +16,8 @@ Rank these for the problem before looking at products:
 
 Speed is rarely decisive: every mainstream option delivers in single to low tens of milliseconds at moderate load. Judge published benchmarks by their durability settings first.
 
+A short way to remember the main split, from a 2026 [broker lesson](https://algomaster.io/learn/system-design/message-brokers): RabbitMQ is a smart broker with simple consumers, Kafka a simple broker with smarter consumers. The practical meaning is who holds the state. In the first, the broker knows the fate of each message, so retry, priority and routing come built in. In the second, the consumer owns its position, so replay is easy, and skipping or retrying one message is your code. The lesson lists replay as absent from RabbitMQ; that is true of its queues, not of its streams (see the table below).
+
 Example of why: a [2017 student survey](https://arxiv.org/pdf/1704.00411.pdf) measured Kafka ahead on throughput and RabbitMQ ahead on latency, on five nodes with hard disks, 1 Gbps links and a million 50-byte messages. RabbitMQ ran without writing messages to disk while Kafka wrote its log, as the authors note, so the latency result compares two durability levels. One finding does transfer: both slowed sharply as clients were added, with Kafka's latency up about a hundredfold for five times the clients. Test at your client count, and keep queues near empty if latency matters.
 
 Source correction: the survey concludes that Kafka suits only data you can afford to lose, says producers get no acknowledgement, and says there is no leader. With `acks=all` and replication Kafka is used for payments, and each partition does have a leader.

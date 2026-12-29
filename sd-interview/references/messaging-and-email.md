@@ -25,6 +25,15 @@ sessions(user_id -> [device_id, server_id, expires])                   -- in mem
 
 A wide-column store suits `messages`: append-heavy, read as a range by conversation. Add a bucket (for example seq / 100,000) so a busy group does not grow an unbounded partition. Receipts are two high-water marks per member, not one row per message per reader: a 100-person group with 1,000 messages would otherwise create 100,000 rows.
 
+> Source corrections: the [AlgoMaster lesson](https://algomaster.io/learn/system-design-interviews/design-whatsapp) (June 2026) keeps a receipt row per message and member. With its own numbers (20 billion messages a day, 30% to groups of 20) that is 6 billion x 19 + 14 billion = 128 billion rows a day, 1.5M/s, six times the message rate. It also says that the key `(group_id, user_id)` answers "which groups is Ana in?". It does not: that needs the reverse index above.
+
+*A one-to-one chat needs no lookup to find its ID.* Sort the two user IDs and hash the pair: both sides compute the same `conv_id`, and two people who write to each other first at the same moment do not create two chats. Groups get a random ID.
+
+**The chat list** is the first screen, and easy to forget: my conversations, newest first, with a preview and an unread count. Two ways:
+
+- *A row per member, rewritten on each message* (the lesson's choice): one read to show, but a message to a 500-person group rewrites 500 rows. If time is part of the sort key in a wide-column store, each move is a delete plus an insert, and the tombstones pile up in the partition you read most.
+- *Derive it*: unread = `last_seq - read_seq`, and the client keeps its own sorted list and asks only for conversations that changed. Choose this for apps with a local database. Use the first way for a web client that starts empty, update it asynchronously, and keep `conv_id` alone in the key.
+
 **API.** HTTP for history, media and settings; a WebSocket for live traffic.
 
 ```
@@ -48,7 +57,7 @@ media: client -> presigned upload -> object store; the message carries key, hash
 
 Connection servers hold sockets and nothing else, so they change rarely. Business logic deploys behind them without dropping connections. They come and go, so they register themselves: address, region and capacity in a service registry with a health check, and the load balancer follows that list ([example with Consul: heartbeat every 10 s, removed after 30 s](https://newsletter.systemdesign.one/p/whatsapp-system-design)).
 
-> Source corrections: (1) that article acknowledges the sender first and puts the message in the queue afterwards. A crash between the two loses a message shown as "sent", against its own requirement. Acknowledge after the log has it on several replicas. (2) WebSocket does not need a layer 4 balancer; common layer 7 proxies pass the upgrade. What matters is a long idle timeout and slow draining. (3) It uses a client heartbeat of 30 s in one place and 5 s in another. For 50M connections that is 1.7M/s against 10M/s, so the choice matters.
+> Source corrections: (1) that article acknowledges the sender first and puts the message in the queue afterwards. A crash between the two loses a message shown as "sent", against its own requirement. Acknowledge after the log has it on several replicas. (2) WebSocket does not need a layer 4 balancer; common layer 7 proxies pass the upgrade. What matters is a long idle timeout and slow draining. Sticky sessions are not needed either, although the AlgoMaster lesson asks for them: a WebSocket is one TCP connection and stays where it was opened. On reconnect any server will do, because the registry is updated. (3) It uses a client heartbeat of 30 s in one place and 5 s in another. For 50M connections that is 1.7M/s against 10M/s, so the choice matters.
 
 **Deep dive 1: ordering and duplicates.** Clocks on phones are unreliable, so the server assigns a sequence per conversation: a conditional increment of `last_seq` on the partition that owns the conversation. Total order inside a conversation is enough; a global sequence would be a bottleneck with no product benefit. The client creates `client_msg_id`; a unique constraint on `(conv_id, client_msg_id)` makes retries safe. Delivery is at-least-once, and the receiver drops a `seq` it already has. A gap in `seq` tells the client to fetch the missing range.
 
@@ -66,11 +75,13 @@ The [second part of that walk-through](https://newsletter.systemdesign.one/p/des
 
 With per-user channels, subscribe *before* reading the inbox when a device connects, then merge by `seq`; the other order leaves a gap. "Nobody was listening" is your signal to send a push. `PUBLISH` returns the number of receivers, but in a Redis Cluster it counts only those on the same node, so use sharded Pub/Sub or the registry for that decision.
 
-**Deep dive 3: groups.** For groups up to about 1,000, write once to the conversation and fan out *pointers* to member devices. For channels with 100k members, do not write per-member inboxes: online members subscribe, others pull from `last_read_seq` on open.
+**Deep dive 3: groups.** For groups up to about 1,000, write once to the conversation and fan out *pointers* to member devices. Look up all members' servers in one batch and send one call per *server* with a list of recipients, not one per member. The connection server can do this itself for small groups (the lesson suggests under 100) and leave larger ones to queue workers; a crash halfway is harmless, as members fetch by cursor. For channels with 100k members, do not write per-member inboxes: online members subscribe, others pull from `last_read_seq` on open.
 
 > Source note: a 100-person cap appears in the source, and 200 in [another course](https://interviewready.io/learn/system-design-course/whats_app_system_design/system_requirements). WhatsApp's limit has been raised several times since (1,024 when last known; check current docs).
 
 **Deep dive 4: several devices and offline.** Each device has its own cursor. On reconnect it sends `{conv_id: last_seq}` for changed conversations and gets the difference. Delete from an inbox only on acknowledgement. Expire undelivered items after a stated period, such as 30 days.
+
+> Source correction: the lesson keeps *one* marker per user, "last message ID received", and reads everything after it from the message store. Two things break. Messages are partitioned by conversation, so no single range holds "everything for Ana". And its IDs are timestamps from many servers: a message stamped earlier but stored later falls behind the marker and is never delivered. Use a cursor per conversation over a sequence given by one writer, or an inbox per device with its own sequence. Syncing by timestamp has the same hole.
 
 **Storage writers.** Consumers read the log in batches, group by partition, write, and only then commit the offset. A crash repeats a batch, which is harmless when the row key is `(conv_id, seq)`. Send broken messages to a dead-letter queue so they do not block the rest. Alert on lag in *seconds*: the article's threshold of 10,000 messages is a tenth of a second of traffic at 115k/s.
 
@@ -174,10 +185,14 @@ services -> API -> validate + dedupe -> log
 
 **Deep dives.**
 
-- *Isolation.* Separate queues for one-time codes, transactional and marketing. A 100M broadcast must never delay a login code.
+- *Isolation.* Separate queues for one-time codes, transactional and marketing, and inside each a queue per channel, so a slow SMS provider does not hold back email. A 100M broadcast must never delay a login code.
 - *Segment expansion.* Split 100M recipients into chunks of 10k user IDs; each chunk is a retryable job with a checkpoint.
 - *Failure handling.* Retry timeouts and 429 or 5xx with backoff and jitter, up to `expires_at`. Delete a token when the provider says it is unregistered. Dead-letter the rest. A retry after a timeout may duplicate: use collapse IDs and client-side dedupe.
-- *Frequency caps.* A per-user counter in a sliding window, plus digesting: "Ana and 4 others". Too many alerts lose the permission for good, so the cap protects the channel.
+- *Scheduled sends.* Store `(due_minute, shard, notification_id)`. Partitioning by time alone, as in the [AlgoMaster design](https://algomaster.io/learn/system-design-interviews/design-notification-service) (June 2026), puts all of "9:00 tomorrow" on one partition; its own peak is a million messages in one minute, about 16,700/s. For "9:00 in the user's time zone", store the wish and the zone name and compute the instant late, since clock rules and travel change it. Pick rows with `due <= now` that nobody has claimed, never `due = now`.
+- *Check twice.* Preferences, opt-outs and quiet hours are read when the request arrives, but a scheduled message may leave a week later. Check again just before sending. Login codes and security alerts skip quiet hours and caps; marketing never does.
+- *One event, several channels.* The dedupe key is (event, user, channel). For most alerts choose an order instead of sending all at once: push first, then SMS if it is not opened in some minutes. It is cheaper and less annoying.
+- *Address by user.* Callers send a `user_id`; the service finds the email or token. Otherwise each caller holds contact data and can bypass an opt-out.
+- *Frequency caps.* A per-user counter in a sliding window, reserved in the same atomic step that checks it (two senders that both read "1 of 2 used" will send three). Add digesting: "Ana and 4 others". Too many alerts lose the permission for good, so the cap protects the channel.
 - *Payload.* About 4 KB on the common platforms (check current docs), and content passes through a third party: send an ID and let the app fetch private data.
 
 **Bottlenecks.** Provider limits, SMS cost (and SMS pumping fraud: cap by prefix and country), token table write load at app start. Watch: queue age per priority, acceptance rate per provider, unregistered rate, open rate. **Follow-ups.** In-app inbox (same event, separate store), scheduled local-time sends, provider failover for SMS and email.

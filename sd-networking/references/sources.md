@@ -1,6 +1,6 @@
-# Sources (90 links)
+# Sources (96 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -145,3 +145,16 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 - [HTTP1 vs HTTP2 vs HTTP3 - Part 2](https://newsletter.systemdesign.one/p/http2-vs-http3-explained) (public part only)
 - [Networking Concepts - Part 1](https://newsletter.systemdesign.one/p/networking-fundamentals-software-engineers) (public part only)
 - [Networking Concepts - Part 2](https://newsletter.systemdesign.one/p/computer-networking-fundamentals-for-software-engineers)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### Networking Fundamentals
+
+- [OSI Model](https://algomaster.io/learn/system-design/osi)
+- [IP Addresses](https://algomaster.io/learn/system-design/ip-address)
+- [Domain Name System (DNS)](https://blog.algomaster.io/p/how-dns-actually-works)
+- [HTTP/HTTPS](https://algomaster.io/learn/system-design/http-https)
+- [TCP vs UDP](https://algomaster.io/learn/system-design/tcp-vs-udp)
+- [Checksums](https://algomaster.io/learn/system-design/checksums)

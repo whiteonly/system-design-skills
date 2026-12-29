@@ -21,6 +21,7 @@ Semantics follow RFC 9111 (HTTP caching), RFC 5861 (stale extensions) and RFC 92
 - `stale-while-revalidate=N`: for N s after expiry, answer with the stale copy and refresh in the background. Users stop waiting on refreshes.
 - `stale-if-error=N`: serve stale when the origin fails. Cheapest availability feature you can buy. Support differs per vendor.
 - `Age` shows how long the object has been in shared caches. Browser freshness left = `max-age - Age`: a tier that holds an object for 50 s of a 60 s `max-age` leaves the browser 10 s.
+- `s-maxage` alone says nothing to browsers. Published examples such as `public, s-maxage=86400` leave them free to guess a lifetime, and no purge reaches a browser. Add `max-age=0`, or the browser lifetime you want.
 - **No header at all is not "do not cache"**: caches may use a heuristic, often 10% of the time since `Last-Modified`, and CDNs apply defaults of their own. Always be explicit.
 
 > Source correction: the sources describe TTL as the thing that makes stale content expire. After expiry, an object is revalidated, and with an `ETag` or `Last-Modified` an unchanged one costs a 304 with no body, not a new transfer. Also, a CDN on your own hostname needs no URL rewriting.

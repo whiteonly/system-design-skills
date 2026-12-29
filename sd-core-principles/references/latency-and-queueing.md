@@ -9,6 +9,20 @@ Contents: definitions · Little's law · utilisation · pooling · variability �
 - **Bandwidth** is what a link could carry; throughput is what you [actually move](https://newsletter.systemdesign.one/p/11-system-design-concepts-explained). They differ by protocol overhead, window limits, loss and idle time, so a 10 Gbps link proves nothing about one slow transfer.
 - **Goodput**: completions that were correct and in time. Optimise this one.
 
+**Is this transfer limited by distance or by bandwidth?** Compare its size with the bandwidth-delay product, `bandwidth × round trip`. The two parts are equal there. At 1 Gbit/s and 50 ms that is 6.25 MB:
+
+| Transfer | Time on the wire at 1 Gbit/s | Round trip | Buy |
+|---|---|---|---|
+| 1 KB reply | 8 µs | 50 ms | Fewer or shorter round trips |
+| 6.25 MB | 50 ms | 50 ms | Either |
+| 10 GB backup | 80 s | 50 ms | Bandwidth, parallel streams |
+
+The end rows follow a [lesson on the three terms (2026)](https://algomaster.io/learn/system-design/latency-vs-throughput). Its formula, latency plus size over bandwidth, is a lower bound for a *new* connection. TCP starts with about 10 packets (14.6 KB) and roughly doubles each round trip, so 1 MB takes about 7 round trips, 350 ms here, not 58 ms. Keep connections warm. Window limits: `sd-networking`, `tcp.md`.
+
+**Source corrections.**
+- The lesson says p99 shows how slow the worst 1% can get. It shows how *fast* the best of that 1% is; the rest are slower, without limit. Read p99.9 and max as well.
+- [AWS's comparison page](https://aws.amazon.com/compare/the-difference-between-throughput-and-latency/) says UDP sends duplicate packets instead of checking for loss. It does not: plain UDP sends each datagram once, and any repair is up to the application. The page also says that more bandwidth gives more throughput. Only if bandwidth was the limit, and not window, loss, disk or CPU.
+
 They are linked but not opposites. Batching raises throughput and adds waiting. Parallelising one request lowers its latency and spends more total CPU. Removing work improves both, so look for that first.
 
 State targets as a pair: "20,000 rps at p99 under 150 ms", not either alone. Sizing means finding the highest throughput that still meets the latency target.

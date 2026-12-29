@@ -1,6 +1,6 @@
-# Sources (120 links)
+# Sources (126 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -201,3 +201,22 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 
 - [How Kafka Works](https://newsletter.systemdesign.one/p/how-kafka-works)
 - [How Message Queues Work](https://newsletter.systemdesign.one/p/what-is-a-message-queue) (public part only)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### Asynchronous Communication
+
+- [Pub/Sub](https://algomaster.io/learn/system-design/pub-sub)
+- [Message Queues](https://algomaster.io/learn/system-design/message-queues)
+- [Message Brokers](https://algomaster.io/learn/system-design/message-brokers)
+
+### Architectural Patterns
+
+- [Event-Driven Architecture](https://www.confluent.io/learn/event-driven-architecture/)
+
+### System Design Tradeoffs
+
+- [Batch vs Stream Processing](https://blog.algomaster.io/p/batch-processing-vs-stream-processing)
+- [Synchronous vs. asynchronous communications](https://blog.algomaster.io/p/aec1cebf-6060-45a7-8e00-47364ca70761) (draft link; the topic is now part of Message Queues)

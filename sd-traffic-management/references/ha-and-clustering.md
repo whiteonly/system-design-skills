@@ -72,9 +72,10 @@ vrrp_instance VI_1 {
 ```
 
 - Takeover on host death: `3 x advert_int + (256 - priority)/256` = 3 + 156/256 = 3.6 s for priority 100 (VRRPv2 timing).
+- Only the master sends. Backups listen, never answer, and take over on silence. Guides that describe a standby pinging the master and awaiting replies have it backwards. This matters for firewalls (allow adverts *from* either node *to* the other) and for split brain: the master cannot know that nobody hears it.
 - The alternative to FAULT is `weight -30` on the script, which lowers priority from 110 to 80 so that lb2 at 100 takes over. That relies on preemption, so it does not combine with `nopreempt`. Pick one style and test both host death and proxy death.
 - Clouds usually block multicast and ARP takeover: use unicast peers plus an API call to move the IP, or a managed balancer. API-based takeover depends on the cloud control plane.
-- TCP connections die at failover unless state is synced (`conntrackd`, HAProxy `peers` for stick tables, IPVS sync daemon). Most HTTP systems accept the reset.
+- TCP connections die at failover unless state is synced (`conntrackd`, HAProxy `peers` for stick tables, IPVS sync daemon). Most HTTP systems accept the reset. "An open connection cannot move" is true for a proxy that ends TCP. It is not true for an L4 forwarder, where the connection ends at the backend: any other node that picks the same backend for the same 5-tuple can carry on (see "Building an L4 tier" in `load-balancer-layers.md`).
 
 **Both active**: two VIPs, each node master for one, both in DNS. Each must still be able to carry the full load.
 

@@ -6,6 +6,10 @@ An event states that something happened: past tense, immutable, no expected reac
 
 Parts: producers, a router or broker, consumers. The dependency is reversed: the producer does not know its consumers, and each consumer knows the event's contract. Coupling moves from calls to schema and meaning, but does not vanish.
 
+**What should not be an event.** A step whose answer the caller needs before going on is a call. Checking a password is the clear case: the user waits, and "no" must stop the login. Publish `UserLoggedIn` *afterwards*, for audit, risk scoring and welcome messages.
+
+> Source corrections, to Confluent's [introduction to event-driven architecture](https://www.confluent.io/learn/event-driven-architecture/) (undated, from a vendor): it lists credential checks at login as an event use. It says more than 72% of organisations use the style, without naming a survey, and that scaling is nearly impossible without it; plenty of large systems are mostly synchronous. It also treats event sourcing and CQRS as parts of the style. They are separate choices, as the next section shows.
+
 ## Four patterns that share the name
 
 Martin Fowler's [article](https://martinfowler.com/articles/201701-event-driven.html) separates these. Ask which one people mean.

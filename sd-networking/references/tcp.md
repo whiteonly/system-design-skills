@@ -6,7 +6,7 @@ TCP turns an unreliable packet network into an ordered byte stream between two s
 
 **Source corrections**
 - TCP cannot guarantee that packets reach the destination. It guarantees that whatever the receiver's application reads is in order without gaps, or that the connection eventually fails.
-- Its 16-bit checksum misses some corruption, so bulk storage systems add their own (CRC32C, SHA-256). TLS also catches it.
+- Its 16-bit checksum misses some corruption, so bulk storage systems add their own (CRC32C, SHA-256). TLS also catches it. [checksums.md](checksums.md) shows what slips through.
 - "UDP is faster" is loose. On a clean, warm path both move at line rate. UDP avoids handshakes and never waits for a lost packet.
 
 ## TCP vs UDP
@@ -24,6 +24,42 @@ TCP turns an unreliable packet network into an ordered byte stream between two s
 | Typical use | HTTP/1.1 and 2, databases, SSH, mail | DNS, media, games, QUIC |
 
 Pick TCP unless you can name what you gain. If the gain is "independent streams, fast setup, roaming", that is QUIC ([udp-quic.md](udp-quic.md)).
+
+A better question than "which is faster" is what the application should do with data that arrives late, never, twice or out of order ([TCP vs UDP lesson, 2026](https://algomaster.io/learn/system-design/tcp-vs-udp)). Answer it per message type:
+
+| If a message is... | and you would... | then |
+|---|---|---|
+| late | still use it | TCP |
+| late | throw it away | UDP or QUIC datagrams, with a timestamp so that you *can* |
+| lost | need exactly that one | TCP or QUIC streams |
+| lost | wait for the next one | UDP |
+| out of order, across unrelated items | process each at once | separate QUIC streams, or several TCP connections |
+| repeated | do harm | an operation ID in your protocol. **No transport solves this**: a reconnect after a lost reply repeats the request |
+
+## Messages on a byte stream
+
+TCP keeps bytes in order and forgets where your writes ended. Three `write()` calls may arrive as one `read()`, or as five. Code that assumes one read is one message often passes on localhost and fails under load or across a real network.
+
+Use a length prefix (binary protocols), a delimiter (text lines, which then need escaping), or an existing framing such as HTTP/2 or WebSocket.
+
+```python
+def recv_exact(sock, n):
+    buf = bytearray()
+    while len(buf) < n:
+        part = sock.recv(n - len(buf))
+        if not part:
+            raise ConnectionError("closed in the middle of a message")
+        buf += part
+    return bytes(buf)
+
+def recv_msg(sock, limit=1_000_000):
+    size = int.from_bytes(recv_exact(sock, 4), "big")
+    if size > limit:                       # never allocate what a stranger asks for
+        raise ValueError("message too large")
+    return recv_exact(sock, size)
+```
+
+The two checks matter most: end of stream inside a message is an error, not a short message, and the length comes from the peer, so cap it. Add a read deadline, or a peer that sends three bytes and stops holds the handler for ever. A real server also needs to treat a close *between* messages as a normal end.
 
 ## Handshake and teardown
 

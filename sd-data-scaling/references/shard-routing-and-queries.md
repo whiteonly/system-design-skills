@@ -53,6 +53,8 @@ A query without the key goes to all N shards and waits for the slowest. If each 
 
 It also spends capacity: 100 scatter queries/s on 64 shards is 6,400 shard queries/s, and adding shards makes it worse, not better. Budget scatter queries to a few percent of volume. Mitigations: per-shard deadlines with partial results, hedged requests to a follower, a cap on concurrent fan-out, and moving the query to a search index or warehouse.
 
+What multiplies is the cost *per shard*: a connection, a parse, an index descent, a wait. A count over all rows reads the same rows in total on 100 shards as on one, and finishes sooner. A lookup that finds one row does about 100 times the work. So first move selective lookups without the key to a global index, and leave rare full scans alone.
+
 ## Joins
 
 In order of preference:

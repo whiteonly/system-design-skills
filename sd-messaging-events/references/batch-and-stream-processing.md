@@ -14,6 +14,8 @@ Ask what decision changes if the answer comes sooner, and how much later data ca
 
 A streaming job is a production service: state, on-call, upgrades. Do not build one for a dashboard that is read each morning.
 
+> Source corrections, to a 2024 [batch and stream comparison](https://blog.algomaster.io/p/batch-processing-vs-stream-processing): it suggests batch when volume is large or the logic complex. Neither decides. Streams carry very large volumes, and complex logic runs in both. What decides is how fresh the answer must be and whether the input ever ends, which it also lists. Its warning that a failed batch may have to run again in full applies to jobs written as one unit. Write each date or key range as its own partition, replace it atomically, and only the failed part runs again.
+
 **Lambda architecture** runs a batch and a speed layer and merges them; two code bases drift apart. **Kappa** keeps one streaming code path and replays the log to recompute. A common modern compromise: a stream writes to a lakehouse table, and incremental batch jobs correct and enrich it.
 
 ## MapReduce and its successors

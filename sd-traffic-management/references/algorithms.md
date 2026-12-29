@@ -34,6 +34,57 @@ Weights are not only about machine size. A lower weight also shields an equal se
 
 **Synchronised round robin**: if 100 clients all start at index 0 after a config push, backend 0 gets 100 requests in the same instant. Randomise the starting offset and shuffle the list per client.
 
+### Sample code: what to check before copying it
+
+Tutorials usually show each algorithm as a small class. A widely shared set, explained in [this 2024 post](https://blog.algomaster.io/p/load-balancing-algorithms-explained-with-code), exists in [Java](https://github.com/ashishps1/awesome-system-design-resources/tree/main/implementations/java/load_balancing_algorithms) and [Python](https://github.com/ashishps1/awesome-system-design-resources/tree/main/implementations/python/load_balancing_algorithms). It is good for seeing the idea and unsafe to deploy. Findings from reading the code (December 2026):
+
+| Class | Problem | Effect |
+|---|---|---|
+| Java `LeastConnections` | choosing a server never increases its count, though the post says it does | all counts stay 0 and **every request goes to the same server** |
+| Java `RoundRobin` | the atomic counter overflows and Java's `%` keeps the sign | after 2^31 calls (2.5 days at 10,000/s) the index turns negative and most calls throw, until a restart. Use `Math.floorMod` |
+| Java `IPHash` | `Math.abs(Integer.MIN_VALUE)` is still negative | a rare client address whose hash is that value can always fail. `floorMod` again |
+| Both `WeightedRoundRobin` | not smooth, and weights are not reduced by their common divisor | 5/1/1 gives five in a row; 500/100/100, the same ratio, gives 401 in a row |
+| Both `LeastResponseTime` | keeps only the last sample, and a server is re-measured only when chosen | one slow reply shuts a server out until all others look slower. In our simulation one 5 s sample among 0.1-0.3 s replies left it with 1 of 10,000 requests. It also ignores requests in flight, so a burst all goes to one server |
+| Python `LeastConnections` | the demo releases each connection at once | counts are always 0, so the output shows random choice, not the algorithm. `release` stops at 0, which hides double releases |
+| All that keep state, except Java `RoundRobin` | no lock around read, choose, update | wrong counts under threads; Python's GIL does not make those steps one action |
+| All | no health, no removal, no empty-pool case | an empty list fails with a division or lookup error (Java `LeastConnections` returns null) |
+
+A version that survives threads, exceptions, retries and draining:
+
+```python
+import random, threading
+from contextlib import contextmanager
+
+class LeastRequests:
+    def __init__(self, weights):                 # {"a": 4, "b": 1}
+        self._lock = threading.Lock()
+        self.weight = dict(weights)
+        self.active = dict.fromkeys(weights, 0)
+
+    @contextmanager
+    def lease(self, exclude=()):                 # exclude = already tried
+        with self._lock:
+            cost = {s: (self.active[s] + 1) / w
+                    for s, w in self.weight.items() if w > 0 and s not in exclude}
+            if not cost:
+                raise LookupError("no backend available")
+            low = min(cost.values())
+            s = random.choice([k for k, c in cost.items() if c == low])
+            self.active[s] += 1
+        try:
+            yield s
+        finally:                                 # also on error or cancellation
+            with self._lock:
+                self.active[s] -= 1
+```
+
+- **The lease returns itself.** A missed release makes a server look busy for ever, which is the usual bug in hand-written least-connections.
+- **`+ 1` matters with weights.** Plain `active / weight` scores all idle servers 0, so a small machine is as likely as a big one to get the first request of a burst.
+- **Drain** by setting the weight to 0, and delete the entry when `active` reaches 0.
+- Still missing: health and outlier ejection, without which a fast-failing server wins every time.
+
+> Source correction: the [design lesson](load-balancer-layers.md#worked-design-1-million-requestss) says many production balancers default to weighted least connections. The common defaults (Nginx, HAProxy, ALB) are round robin; you have to ask for the better one.
+
 ## Dynamic algorithms
 
 | Algorithm | Signal | Notes |

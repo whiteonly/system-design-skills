@@ -46,7 +46,7 @@ business tx + outbox row → relay → fan-out (event × matching endpoints)
 1. **Outbox**: write the event in the same transaction as the change, or a crash loses it.
 2. **Isolate endpoints**: a single shared FIFO means one dead receiver blocks all. Use virtual queues or per-endpoint concurrency caps.
 3. **Deliver** with tight timeouts (connect 3 s, total 10 s). Any 2xx is success; do not follow redirects.
-4. **Retry** with exponential backoff and jitter, e.g. 1 min, 5 min, 30 min, 2 h, 6 h, 12 h, 24 h: seven retries over about 45 hours. Treat 410 as unsubscribe and honour `Retry-After`.
+4. **Retry** with exponential backoff and jitter, e.g. 1 min, 5 min, 30 min, 2 h, 6 h, 12 h, 24 h: seven retries over about 45 hours. Treat 410 as unsubscribe and honour `Retry-After`. Plain doubling is a poor schedule: stopping after 1, 2, 4 and 8 minutes gives up in 15 minutes, shorter than many outages. Continued to 12 retries it covers 68 hours, but the last gap is 34 hours, so a receiver that recovers early waits a day for its events. Cap the gap at a few hours.
 5. **Circuit-break** an endpoint after sustained failure, disable it after days, and tell the owner.
 6. **Self-service**: delivery log, payload and response view, manual and bulk replay, test event. This removes most support tickets.
 
@@ -66,7 +66,9 @@ webhook-timestamp: 1767225600
 webhook-signature: v1,BASE64(HMAC_SHA256(secret, id + "." + timestamp + "." + raw_body))
 ```
 
-This is the shape of the Standard Webhooks convention. One secret per endpoint. During rotation send signatures with both old and new secrets, space-separated. Asymmetric signatures (Ed25519) avoid shared secrets when there are many receivers. The body signature proves origin; IP allow-listing alone does not.
+This is the shape of the Standard Webhooks convention. One secret per endpoint. During rotation send signatures with both old and new secrets, space-separated. **Follow one provider's scheme exactly.** A [webhook lesson (2026)](https://algomaster.io/learn/system-design/webhooks), good on delivery and queues, shows a single snippet that signs `timestamp.body` as Stripe does and strips the `sha256=` prefix that GitHub uses. *Source correction:* mixed like this it verifies neither. GitHub's `X-Hub-Signature-256` covers the raw body alone and carries no signed time (recalled; check its docs), so a time window cannot stop replays there. Deduplicate on the delivery ID instead. Also check units: Stripe's timestamp is in seconds, while many clocks return milliseconds, and then every event looks stale.
+
+Asymmetric signatures (Ed25519) avoid shared secrets when there are many receivers. The body signature proves origin; IP allow-listing alone does not.
 
 ## Receiver checklist
 
@@ -84,7 +86,8 @@ async def hook(req):
 
 - Persist, then acknowledge fast, then process. Doing the work inline causes timeouts, hence retries, hence duplicates.
 - If persisting fails, return 5xx so the provider retries.
-- Dedupe on event ID, **and** make the effect idempotent.
+- Dedupe on event ID, **and** make the effect idempotent. With several providers, make the key `(provider, event_id)`, since IDs are unique only per sender. Insert and let the constraint decide: "look up, then insert" lets two parallel deliveries both pass. Keep the rows longer than the provider can retry or replay.
+- **Received is not processed.** Store a status and time on the inbox row, let workers claim rows from that table, and alert on old unprocessed ones. A duplicate gets 2xx even if the first copy is still waiting, so nobody but you will notice a stuck row. If you write to the table and *then* to a separate queue, a crash between them loses the event.
 - Handle reordering: ignore an event whose object version is not newer, or treat it as a hint and fetch current state.
 - Accept and ignore unknown types with 2xx.
 - Reconcile on a schedule against the provider's list endpoint.

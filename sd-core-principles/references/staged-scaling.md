@@ -1,6 +1,6 @@
 # From one server to millions of users
 
-Move to the next stage because a **measured trigger** fired, not because of a user count. The user counts below only give a feel; a chat app and a tax form with equal users differ 1,000x in load.
+Move to the next stage because a **measured trigger** fired, not because of a user count. The user counts below only give a feel; a chat app and a tax form with equal users differ 1,000x in load. For a first explanation to somebody new, this [step-by-step lesson (2026)](https://algomaster.io/learn/system-design/scalability) walks one social app through the same order; it gives no triggers or numbers, which are below.
 
 ## The strategy set
 

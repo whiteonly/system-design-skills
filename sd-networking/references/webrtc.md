@@ -58,6 +58,8 @@ Beyond one server, cascade SFUs: users join the nearest and servers exchange one
 
 An SFU normally holds the media keys, so "encrypted" means to the server. End-to-end encryption needs an extra layer (encoded transforms, SFrame with MLS keys), and costs server-side recording and transcription.
 
+Whether a product should be peer-to-peer at all, how peers find each other (trackers, hash tables), swarm arithmetic and attacks are in `sd-architecture-microservices`, `peer-to-peer.md`.
+
 ## Media quality under loss
 
 - **Jitter buffer:** delays playout to smooth arrival times; adapts between roughly 20 and 200 ms.

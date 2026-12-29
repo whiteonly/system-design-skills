@@ -83,7 +83,7 @@ One to a few services: an L7 load balancer plus an auth library is enough. Add a
 | [references/idempotency-batch-lro.md](references/idempotency-batch-lro.md) | retries, duplicates, bulk endpoints, slow jobs, timeouts |
 | [references/grpc-protobuf.md](references/grpc-protobuf.md) | .proto design, field evolution, deadlines, gRPC load balancing and errors; Thrift, Avro |
 | [references/graphql.md](references/graphql.md) | schema design, N+1, query cost, caching, federation, adoption |
-| [references/gateway-bff.md](references/gateway-bff.md) | gateway pipeline, product choice, sizing, composition, BFF |
+| [references/gateway-bff.md](references/gateway-bff.md) | gateway pipeline, what does not belong in it, product choice, sizing, composition, BFF |
 | [references/api-security.md](references/api-security.md) | auth choice, API keys, request signing, OWASP API risks, CORS |
 | [references/api-testing.md](references/api-testing.md) | test strategy, contract tests, fuzzing, load tests |
 | [references/performance.md](references/performance.md) | an endpoint or screen is slow; latency budget, payload size, compression, sync or async, scaling |
@@ -117,6 +117,7 @@ When the user keeps asking for more, go one level down on the *same* point inste
 8. A GraphQL graph with request-count limits but **no query-cost limit**; believing that APQ is an allow-list.
 9. Doing webhook work **before acknowledging**, and verifying signatures on re-serialised JSON.
 10. WebSocket design without **resume, heartbeat, jittered reconnect and bounded queues**. Choosing WebSocket when SSE would do.
+    Resuming by reading the log and *then* subscribing also loses whatever arrives between the two.
 11. Retries at client, gateway and mesh together: 3 × 3 × 3 = 27 attempts.
 12. Gateway timeout **shorter** than the backend's, so work continues after the caller got 504.
 13. Exposing table structure as the API, which freezes the schema.

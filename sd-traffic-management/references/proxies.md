@@ -19,7 +19,8 @@ A mesh sidecar is both: reverse for inbound traffic, forward for outbound.
 
 - **Explicit**: `HTTPS_PROXY`, PAC file. **Transparent**: network redirection (TPROXY, policy routing); the app is unaware and fails in confusing ways.
 - **NAT gateway vs egress proxy**: NAT gives address sharing, no names. A proxy gives allow-listing by domain, logs and identity. For data-exfiltration control you want default-deny egress plus a proxy allow list.
-- **Anonymity is relative**: sites do not see the client, but the operator sees everything.
+- **Anonymity is relative**: sites do not see the client, but the operator sees everything. Many proxies also add `X-Forwarded-For` or `Via`, which give the client away.
+- **Proxy or VPN?** A proxy serves the applications that are set to use it. A VPN moves the whole network layer, so all traffic goes through unless split tunnelling is on. A VPN encrypts only as far as the VPN server, not to the site. A proxy adds no encryption of its own, but HTTPS through `CONNECT` stays encrypted end to end ([introduction, 2024](https://blog.algomaster.io/p/proxy-vs-reverse-proxy-explained), which puts it as "VPN encrypts, proxy does not").
 - **Caching no longer sells a forward proxy.** Introductions still list it first ([example](https://newsletter.systemdesign.one/p/forward-proxy-vs-reverse-proxy)). *Source correction:* inside a `CONNECT` tunnel the proxy sees only encrypted bytes, so without TLS interception it can cache almost nothing on today's web. It pays off where you control the client: a mirror for packages or container images. Policy and audit are the reasons to run one now.
 
 ```

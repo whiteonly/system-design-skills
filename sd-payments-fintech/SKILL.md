@@ -85,7 +85,7 @@ If the user gives little context, assume a merchant or marketplace using a PSP w
 
 | File | Read when |
 |---|---|
-| `references/architecture.md` | Designing a payment system end to end: actors, build or integrate, pay-in, pay-out, data model, e-commerce flow, sizing with provider limits, degradation, flash sales, real systems (Nubank, Monzo, Razorpay), learning path |
+| `references/architecture.md` | Designing a payment system end to end: actors, build or integrate, one model for all payment methods, pay-in, pay-out, data model, e-commerce flow, sizing with provider limits, degradation, flash sales, real systems (Nubank, Monzo, Razorpay), learning path |
 | `references/card-payments.md` | Authorisation, capture, clearing, settlement, ISO 8583, declines, fees, 3-D Secure, stored cards, Apple Pay, Google Pay |
 | `references/bank-rails.md` | ACH files and returns, wires, SWIFT and ISO 20022, FedNow/RTP/SEPA, UPI |
 | `references/payment-correctness.md` | Double charges, idempotency, state machines, timeouts, webhooks, multi-PSP failover, testing |

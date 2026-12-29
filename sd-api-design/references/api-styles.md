@@ -2,10 +2,11 @@
 
 ## What an API is a commitment to
 
-An API is a contract that outlives its implementation. Once someone outside your deploy unit calls it, every observable behaviour (field order, error text, timing, undocumented defaults) can become a dependency; this is Hyrum's law. Three consequences:
+An API is a contract that outlives its implementation. Once someone outside your deploy unit calls it, every observable behaviour (field order, error text, timing, undocumented defaults) can become a dependency; this is Hyrum's law. Four consequences:
 
 - Adding is cheap and removing is very expensive, so publish less than you could. The maxim "when in doubt, leave it out" is Joshua Bloch's (recalled). His talk [How to Design a Good API & Why it Matters](https://www.infoq.com/presentations/effective-api-design) (posted 2006) is about Java library APIs; only its abstract was read here, so watch it before quoting.
 - Design from the caller's use cases. Write client code for three different callers before writing a schema.
+- "The backend may change anything behind the contract" ([API primer, 2026](https://algomaster.io/learn/system-design/what-is-an-api)) is the goal, and it holds only for behaviour that callers cannot observe. Moving a list from a database to a search index can change order, freshness and latency while the schema stays identical. Write down what is *not* promised (order, timing, error text), and vary it in test environments so nobody relies on it.
 - Audience sets the rigour. **Private** (one team owns both ends) can change in a coordinated deploy. **Partner** needs notice and contracts. **Public** effectively never breaks.
 
 ## Remote is not local

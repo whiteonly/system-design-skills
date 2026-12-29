@@ -104,6 +104,7 @@ UPDATE idempotency_keys SET locked_until = now() + interval '60 seconds'
 |---|---|
 | Fingerprint | hash method, path and canonical body; ignore trace headers and field order |
 | Same key, other body | 422; never the old response silently |
+| Retry arrives while the first runs | 409 with `Retry-After` by default. Hold the request briefly if the work normally ends well inside the client's timeout. 202 with a status URL for long jobs ([options, 2026](https://algomaster.io/learn/system-design/idempotency)) |
 | Store failures? | store final ones (card declined). Do not store refusals before execution (429, validation, 503) |
 | Unknown result (crash midway) | keep 'started', resolve by recovery, then store |
 | Retention | longer than the longest retry: 24 h for interactive, 7+ days if clients queue offline or webhooks are redelivered |
@@ -125,6 +126,8 @@ Source correction: a [2024 article on Stripe's idempotent API](https://newslette
 What the article does show well is why the client cannot decide alone. "The server failed midway" and "the reply was lost" look the same from outside, yet one needs a repeat and the other must not have one. Only the server can tell them apart. Its client rule is also right: a changed payload is a new intent and needs a new key.
 
 Use Redis as a fast lock in front, with the truth in the database where the effect lives.
+
+**Do not forget the stuck key.** The 2026 lesson linked in the table above reserves a key as in progress, then completes it together with the business row. It has no rule for a crash between the two: the key then answers "in progress" for ever. Either put the reservation in the same transaction (case A) or give it a lease (`locked_until`, case B).
 
 ## Idempotent consumers
 

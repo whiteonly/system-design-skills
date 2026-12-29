@@ -87,8 +87,8 @@ Read only what the question needs.
 
 | File | Read it for |
 |---|---|
-| `references/load-balancer-layers.md` | L4 vs L7, NAT/DSR/tunnel modes, ECMP and Maglev tiers, placement, cloud product choice, LB vs proxy vs gateway, sizing |
-| `references/algorithms.md` | every selection algorithm, simulation results, weights, locality, many-balancer effects |
+| `references/load-balancer-layers.md` | L4 vs L7, NAT/DSR/tunnel modes, ECMP and Maglev tiers, placement, cloud product choice, LB vs proxy vs gateway, sizing, "design a load balancer" worked at 1M req/s |
+| `references/algorithms.md` | every selection algorithm, bugs in common sample code and a thread-safe version, simulation results, weights, locality, many-balancer effects |
 | `references/consistent-hashing-and-subsetting.md` | ring, rendezvous, Maglev, bounded load, deterministic subsetting, code |
 | `references/health-draining-affinity.md` | probes, outlier detection, panic mode, zero-downtime deploys, slow start, sticky sessions |
 | `references/connections-and-churn.md` | keepalive, pools, port exhaustion, idle timeout order, reconnect storms |
@@ -128,6 +128,8 @@ When the user wants more than the files hold:
 - Exiting on SIGTERM at once. The balancer still sends traffic for seconds.
 - Backend keepalive timeout shorter than the balancer's idle timeout, which gives rare, "random" 502s.
 - Calling two nodes at 70% each redundant.
+- Counting requests in flight as open connections, or L7 bandwidth once. Idle keep-alive connections cost memory, and a proxy carries every byte twice.
+- Copying a tutorial's balancer class: no locks, no health, counters that overflow or never change.
 - Reading the leftmost X-Forwarded-For entry as the client.
 - Retrying at every layer: 3 x 3 x 3 = 27 calls.
 - Trusting a 60 s DNS TTL to mean 60 s failover. Dropbox (2018) needed 15 minutes to move 90% of traffic with that TTL.

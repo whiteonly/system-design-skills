@@ -1,6 +1,6 @@
-# Sources (487 links)
+# Sources (541 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -606,3 +606,82 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 - [Design WhatsApp](https://newsletter.systemdesign.one/p/whatsapp-system-design) (public part only)
 - [Part 2](https://newsletter.systemdesign.one/p/design-a-chat-system) (public part only)
 - [Design YouTube](https://newsletter.systemdesign.one/p/youtube-system-design) (public part only)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### How to Answer a System Design Interview Problem
+
+- [How to Answer a System Design Interview Problem](https://algomaster.io/learn/system-design-interviews/answering-framework)
+
+### Easy
+
+- [Design URL Shortener like TinyURL](https://algomaster.io/learn/system-design-interviews/design-url-shortener) (some sections locked and not read)
+- [Design Autocomplete for Search Engines](https://algomaster.io/learn/system-design-interviews/design-search-autocomplete-system) (the repo's own link was wrong or dead; this is the published page)
+- [Design Parking Garage](https://www.youtube.com/watch?v=NtMvNh0WFVM) (video, not watched)
+- [Design Vending Machine](https://www.youtube.com/watch?v=D0kDMUgo27c) (video, not watched)
+- [Design Distributed Key-Value Store](https://www.youtube.com/watch?v=rnZmdmlR-2M) (video, not watched)
+- [Design Distributed Cache](https://www.youtube.com/watch?v=iuqZvajTOyA) (video, not watched)
+- [Design Authentication System](https://www.youtube.com/watch?v=uj_4vxm9u90) (video, not watched)
+- [Design Unified Payments Interface (UPI)](https://www.youtube.com/watch?v=QpLy0_c_RXk) (video, not watched)
+
+### Medium
+
+- [Design WhatsApp](https://algomaster.io/learn/system-design-interviews/design-whatsapp)
+- [Design Spotify](https://algomaster.io/learn/system-design-interviews/design-spotify)
+- [Design Instagram](https://algomaster.io/learn/system-design-interviews/design-instagram)
+- [Design Notification Service](https://algomaster.io/learn/system-design-interviews/design-notification-service)
+- [Design Distributed Job Scheduler](https://blog.algomaster.io/p/design-a-distributed-job-scheduler)
+- [Design Tinder](https://www.youtube.com/watch?v=tndzLznxq40) (video, not watched)
+- [Design Facebook](https://www.youtube.com/watch?v=9-hjBGxuiEs) (video, not watched)
+- [Design Twitter](https://www.youtube.com/watch?v=wYk0xPP_P_8) (video, not watched)
+- [Design Reddit](https://www.youtube.com/watch?v=KYExYE_9nIY) (video, not watched)
+- [Design Netflix](https://www.youtube.com/watch?v=psQzyFfsUGU) (video, not watched)
+- [Design Youtube](https://www.youtube.com/watch?v=jPKTo1iGQiE) (video, not watched)
+- [Design Google Search](https://www.youtube.com/watch?v=CeGtqouT8eA) (video, not watched)
+- [Design E-commerce Store like Amazon](https://www.youtube.com/watch?v=EpASu_1dUdE) (video, not watched)
+- [Design TikTok](https://www.youtube.com/watch?v=Z-0g_aJL5Fw) (video, not watched)
+- [Design Shopify](https://www.youtube.com/watch?v=lEL4F_0J3l8) (video, not watched)
+- [Design Airbnb](https://www.youtube.com/watch?v=YyOXt2MEkv4) (video, not watched)
+- [Design Rate Limiter](https://www.youtube.com/watch?v=mhUQe4BKZXs) (video, not watched)
+- [Design Distributed Message Queue like Kafka](https://www.youtube.com/watch?v=iJLL-KPqBpM) (video, not watched)
+- [Design Flight Booking System](https://www.youtube.com/watch?v=qsGcfVGvFSs) (video, not watched)
+- [Design Online Code Editor](https://www.youtube.com/watch?v=07jkn4jUtso) (video, not watched)
+- [Design an Analytics Platform (Metrics & Logging)](https://www.youtube.com/watch?v=kIcq1_pBQSY) (video, not watched)
+- [Design Payment System](https://www.youtube.com/watch?v=olfaBgJrUBI) (video, not watched)
+- [Design a Digital Wallet](https://www.youtube.com/watch?v=4ijjIUeq6hE) (video, not watched)
+
+### Hard
+
+- [Design Location Based Service like Yelp](https://www.youtube.com/watch?v=M4lR_Va97cQ) (video, not watched)
+- [Design Uber](https://www.youtube.com/watch?v=umWABit-wbk) (video, not watched)
+- [Design Food Delivery App like Doordash](https://www.youtube.com/watch?v=iRhSAR3ldTw) (video, not watched)
+- [Design Google Docs](https://www.youtube.com/watch?v=2auwirNBvGg) (video, not watched)
+- [Design Google Maps](https://www.youtube.com/watch?v=jk3yvVfNvds) (video, not watched)
+- [Design Zoom](https://www.youtube.com/watch?v=G32ThJakeHk) (video, not watched)
+- [Design File Sharing System like Dropbox](https://www.youtube.com/watch?v=U0xTu6E2CT8) (video, not watched)
+- [Design Ticket Booking System like BookMyShow](https://www.youtube.com/watch?v=lBAwJgoO3Ek) (video, not watched)
+- [Design Distributed Web Crawler](https://www.youtube.com/watch?v=BKZxZwUgL3Y) (video, not watched)
+- [Design Code Deployment System](https://www.youtube.com/watch?v=q0KGYwNbf-0) (video, not watched)
+- [Design Distributed Cloud Storage like S3](https://www.youtube.com/watch?v=UmWtcgC96X8) (video, not watched)
+- [Design Distributed Locking Service](https://www.youtube.com/watch?v=v7x75aN9liM) (video, not watched)
+
+### Courses
+
+- [System Design Fundamentals](https://algomaster.io/learn/system-design/course-introduction)
+- [System Design Interviews](https://algomaster.io/learn/system-design-interviews/introduction)
+
+### Books
+
+- [Designing Data-Intensive Applications](https://www.amazon.in/dp/9352135245) (book, not read)
+
+### YouTube Channels
+
+- [Tech Dummies Narendra L](https://www.youtube.com/@TechDummiesNarendraL) (YouTube channel)
+- [Gaurav Sen](https://www.youtube.com/@gkcs) (YouTube channel)
+- [codeKarle](https://www.youtube.com/@codeKarle) (YouTube channel)
+- [ByteByteGo](https://www.youtube.com/@ByteByteGo) (YouTube channel)
+- [System Design Interview](https://www.youtube.com/@SystemDesignInterview) (YouTube channel)
+- [sudoCODE](https://www.youtube.com/@sudocode) (YouTube channel)
+- [Success in Tech](https://www.youtube.com/@SuccessinTech/videos) (YouTube channel)

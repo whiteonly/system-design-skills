@@ -71,7 +71,7 @@ Recommend copying the design only if most answers are yes. A "no" on 1, 2 or 5 u
 | [marketplaces-commerce.md](references/marketplaces-commerce.md) | Uber, Lyft, Apple AirTag, Airbnb, Shopify, SeatGeek's waiting room, McDonald's, Amazon, PayPal, Zerodha, Tinder, Zapier and integration platforms |
 | [netflix.md](references/netflix.md) | Netflix API layer, Java, caching, databases, delivery pipeline, resilience culture |
 | [video-pipelines.md](references/video-pipelines.md) | Building video upload, transcoding, packaging, CDN and live; YouTube, Facebook Live, Egnyte, Justin.tv, Disney+ launch, Hotstar, GIPHY, Zoom calls |
-| [lean-and-storage.md](references/lean-and-storage.md) | Stack Overflow, Levels.fyi, Khan Academy, Figma, Dropbox, Medium, Evernote: small teams, database growth, own hardware |
+| [lean-and-storage.md](references/lean-and-storage.md) | Stack Overflow, Levels.fyi, Khan Academy, Figma, Canva (MySQL to DynamoDB, live), Dropbox, Medium, Evernote: small teams, database growth, own hardware |
 | [classic-papers.md](references/classic-papers.md) | MapReduce, GFS, Bigtable, Dynamo, Chubby, ZooKeeper, Spanner, Dapper, Kafka, Memcache, TAO, Haystack |
 | [classic-papers-measurements.md](references/classic-papers-measurements.md) | You need a number from one of those papers: measured results with their test conditions, and errors in the printed figures |
 | [open-source-systems.md](references/open-source-systems.md) | ZooKeeper, Kafka, HDFS, HBase, Cassandra, MongoDB, Memcached, Redis, Storm, Spark: purpose, limits at the date of the source, what changed since; scaling patterns |

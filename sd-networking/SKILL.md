@@ -98,6 +98,7 @@ Time to the first response byte at 80 ms RTT, ignoring DNS and server time:
 | [dns.md](references/dns.md) | Resolution, record types, TTL, caching, zones, Kubernetes DNS, migrations, outages |
 | [dns-routing-anycast.md](references/dns-routing-anycast.md) | Weighted, latency, geo and failover policies, failover timing, anycast and BGP |
 | [connection-management.md](references/connection-management.md) | Pools, keep-alive, timeouts, idle-close races, draining, many idle connections, WebSocket close codes and reconnects |
+| [checksums.md](references/checksums.md) | Damaged data in transit, which layer checks what, choosing a CRC or hash, digests in HTTP, "bad checksum" in tcpdump |
 | [webrtc.md](references/webrtc.md) | Calls, ICE, STUN, TURN, SFU sizing, media quality |
 | [debugging.md](references/debugging.md) | Any live symptom: slow, reset, timeout, 502, intermittent loss, one user who cannot open a site |
 | [sources.md](references/sources.md) | Links listed by the source repos. Search by term, do not read whole |
@@ -123,6 +124,8 @@ If they have a real system, measurements go deeper than reading: ask for `ss -ti
 - **Buying bandwidth for a latency problem.** A 100 KB page on a new connection is limited by round trips, at 100 Mbit/s or 10 Gbit/s alike.
 - **Server idle timeout shorter than the client's or proxy's.** Produces rare 502s and resets that look random. The side that *sends* requests must give up on an idle connection first.
 - **Assuming TCP delivered it.** A successful `write()` means the local kernel has the bytes. Only an application-level reply proves processing, so retries need idempotency.
+- **Assuming one `read()` is one message.** TCP is a byte stream. Frame messages and cap the length ([tcp.md](references/tcp.md)).
+- **Trusting link and TCP checks end to end.** Neither sees corruption inside a proxy or device.
 - **Reading a ping as a health check.** It says nothing about the port or the application, and silence may be a filter.
 - **Adding a route on one side only.** Packets arrive and the replies have nowhere to go.
 - **Dropping all ICMP.** Breaks path MTU discovery: small requests work and large ones hang.

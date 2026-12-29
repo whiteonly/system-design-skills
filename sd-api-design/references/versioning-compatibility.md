@@ -72,6 +72,8 @@ Link: <https://docs.example.com/migrate-v2>; rel="deprecation"
 4. **Brownouts**: return 410 in short announced windows (5 minutes, later an hour). This finds the forgotten cron job.
 5. After sunset return 410 with a link to the migration guide, not 404.
 
+**Case: replacing a public API that nobody can be forced to leave (Stripe, 2018-2020).** Charges were built for cards and did not fit methods where the customer acts or the result comes days later, so Stripe designed PaymentIntents beside them. Each new intent still creates an old Charge object, so merchants could move checkout first and leave reports and support tools alone. Recommending the old or new guide by the reader's country failed, because growing merchants had to start again. One API with a simple mode behind an explicit flag worked, and the flag also shows how many still use it. Design took three months, rollout almost two years ([post, 2020](https://stripe.com/blog/payment-api-design)). Details in `sd-payments-fintech`, `architecture.md`.
+
 ## Schema formats compared
 
 | | JSON + OpenAPI | Protobuf | Avro | Thrift | GraphQL |

@@ -1,6 +1,6 @@
-# Sources (99 links)
+# Sources (108 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -150,3 +150,22 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 - [How Remote Procedure Call Works](https://newsletter.systemdesign.one/p/how-rpc-works) (public part only)
 - [How Do Websockets Work](https://newsletter.systemdesign.one/p/how-do-websockets-work) (public part only)
 - [How Do Webhooks Work](https://newsletter.systemdesign.one/p/how-do-webhooks-work)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### API Fundamentals
+
+- [APIs](https://algomaster.io/learn/system-design/what-is-an-api)
+- [API Gateway](https://blog.algomaster.io/p/what-is-an-api-gateway)
+- [REST vs GraphQL](https://blog.algomaster.io/p/rest-vs-graphql)
+- [WebSockets](https://blog.algomaster.io/p/websockets)
+- [Webhooks](https://algomaster.io/learn/system-design/webhooks)
+- [API Design](https://abdulrwahab.medium.com/api-architecture-best-practices-for-designing-rest-apis-bf907025f5f) (refused automated reading)
+
+### System Design Tradeoffs
+
+- [Long Polling vs WebSockets](https://blog.algomaster.io/p/long-polling-vs-websockets)
+- [Push vs Pull Architecture](https://algomaster.io/learn/system-design-interviews/realtime-updates) (the repo's own link was wrong or dead; this is the published page)
+- [REST vs RPC](https://blog.algomaster.io/p/106604fb-b746-41de-88fb-60e932b2ff68) (draft link, no longer opens)

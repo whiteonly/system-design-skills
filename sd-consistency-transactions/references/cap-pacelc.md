@@ -43,12 +43,14 @@ Ask of each operation: *if this node cannot reach the others, is a wrong answer 
 | Operation | During a partition | Reason |
 |---|---|---|
 | Claim a unique username | Refuse | Two winners cannot be merged |
-| Add to cart | Accept | Union merge is acceptable to the business |
+| Add to cart | Accept | Union merge is acceptable to the business; removals need more, see below |
 | Show like count | Accept, stale | Nobody acts on exactness |
 | Withdraw from an account | Refuse, or accept up to a cap | A bounded overdraft can be priced |
 | Sell the last seat | Refuse, or oversell deliberately | Depends on compensation cost |
 | Revoke a credential | Accept the write; make readers fail closed after a lease expires | Stale "allowed" is the danger |
 | Read a feature flag | Accept, last known value | Stopping the app is worse |
+
+**Cart merges and removals.** A 2026 [CAP lesson](https://algomaster.io/learn/system-design/cap-theorem) works through one shop in two regions, operation by operation, and merges carts by combining the items. That is right for two additions. Now let the phone remove the book while the laptop, cut off, still holds it: the union brings the book back. Record removals too (an OR-Set in [conflict-resolution-crdts.md](conflict-resolution-crdts.md)), or accept that removed items sometimes return and show the cart again before payment.
 
 Refusing has two forms: return an error at once, or wait and perhaps time out. Prefer the quick error. A wait ties up threads, and its timeout leaves the caller not knowing whether the write happened.
 

@@ -1,6 +1,6 @@
-# Sources (95 links)
+# Sources (100 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -179,3 +179,21 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 - [How Load Balancing Algorithms Work](https://newsletter.systemdesign.one/p/load-balancing-algorithms)
 - [How Nginx Was Able to Support 1 Million Concurrent Connections on a Single Server](https://newsletter.systemdesign.one/p/how-does-nginx-work)
 - [Forward proxy vs Reverse proxy](https://newsletter.systemdesign.one/p/forward-proxy-vs-reverse-proxy)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### Networking Fundamentals
+
+- [Proxy vs Reverse Proxy](https://blog.algomaster.io/p/proxy-vs-reverse-proxy-explained)
+- [Load Balancing](https://blog.algomaster.io/p/load-balancing-algorithms-explained-with-code)
+
+### Caching Fundamentals
+
+- [Content Delivery Network (CDN)](https://algomaster.io/learn/system-design/content-delivery-network-cdn)
+
+### Easy
+
+- [Design Load Balancer](https://algomaster.io/learn/system-design-interviews/design-load-balancer)
+- [Design Content Delivery Network (CDN)](https://www.youtube.com/watch?v=8zX0rue2Hic) (video, not watched)

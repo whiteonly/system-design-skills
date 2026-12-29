@@ -17,8 +17,8 @@ The OSI model is shared vocabulary. The internet runs the TCP/IP model, which ha
 What the layers buy you in design work:
 
 - **A place to put a function.** An L4 balancer cannot route on a path because it never parses HTTP. An L7 proxy can, and pays by terminating the connection.
-- **A bisection order when debugging.** Ping works but TCP fails: look at layer 4 rules. TCP connects but TLS fails: look above.
-- **The end-to-end argument.** A guarantee such as "the file arrived intact" can only be completed by the endpoints. Lower layers can only make it cheaper. That is why you still checksum objects over TCP.
+- **A bisection order when debugging.** Ping works but TCP fails: look at layer 4 rules. TCP connects but TLS fails: look above. HTTPS works but the wrong service answers: look at layer 7 routing (host, path, gateway). An [OSI walk-through (2026)](https://algomaster.io/learn/system-design/osi) goes in the same order, from name lookup to wrong backend. In practice start in the middle, with a TCP connect to the real port: success clears layers 1-4 in one test.
+- **The end-to-end argument.** A guarantee such as "the file arrived intact" can only be completed by the endpoints. Lower layers can only make it cheaper. That is why you still checksum objects over TCP ([checksums.md](checksums.md)).
 
 TLS, QUIC and HTTP/2 do not sit neatly in OSI boxes. TLS runs over layer 4 and spans what OSI calls 5 and 6. QUIC merges transport and TLS 1.3 into one layer over UDP. Say where something terminates rather than arguing about its number.
 

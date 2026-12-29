@@ -4,6 +4,10 @@
 
 HA handles expected component failures automatically, within a site. DR handles losing the site, the data or the control of it: region outage, deleted database, ransomware, a bad migration, a closed cloud account. Replication does nothing for the last four, because it copies the damage in milliseconds. You need both.
 
+A plan needs three kinds of measure: *prevent* (hardening, config checks), *detect* (know that it happened) and *correct* (restore). Begin with a business impact analysis that ranks processes by cost of loss ([Google Cloud's overview](https://cloud.google.com/learn/what-is-disaster-recovery)).
+
+Source correction: the overview says that the cloud makes a disaster recovery site unnecessary. It makes *owning* one unnecessary. You still need a second place with its own data, quota, credentials and tested procedure, and a region or account in the same cloud does not cover losing that cloud account.
+
 ## RTO and RPO
 
 - **RTO**: longest acceptable time from interruption to service restored.

@@ -165,6 +165,14 @@ Refresh options:
 
 MySQL has no materialized views; use a summary table.
 
+PostgreSQL does not refresh on a timer by itself. Use an outside scheduler or the `pg_cron` extension, and alert on the age of the view, because a failed job leaves old numbers that look fine:
+```sql
+SELECT cron.schedule('daily-sales', '15 0 * * *',
+                     'REFRESH MATERIALIZED VIEW CONCURRENTLY daily_sales');
+```
+
+> Source corrections, to a 2024 list of [eight ways to scale a database](https://blog.algomaster.io/p/system-design-how-to-scale-a-database). Its refresh job uses a `CREATE SCHEDULE` statement that neither PostgreSQL nor MySQL has; it resembles MySQL's `CREATE EVENT`, in an engine without materialized views. Its denormalization example keeps all posts and comments of a user as JSON arrays in the user's row. That row has no upper size, each new comment rewrites a large value, and all writers meet on one lock. Embed only what has a stated maximum, such as the last 20 posts. The eight items also come in no useful order; the order to try them in is the ladder in sd-data-scaling.
+
 > Source correction: the primer says materialized views keep redundant copies consistent for you. In PostgreSQL they are stale from the moment they are created until somebody refreshes them.
 
 ## Failure modes

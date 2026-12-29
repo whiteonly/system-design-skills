@@ -1,6 +1,6 @@
-# Sources (91 links)
+# Sources (96 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -154,3 +154,18 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 - [22 Microservices Design Patterns](https://newsletter.systemdesign.one/p/microservices-design-patterns) (public part only)
 - [Service Discovery](https://systemdesign.one/what-is-service-discovery/)
 - [How Sidecar Pattern Works](https://newsletter.systemdesign.one/p/sidecar-pattern)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### Distributed System and Microservices
+
+- [Service Discovery](https://blog.algomaster.io/p/service-discovery-in-distributed-systems)
+
+### Architectural Patterns
+
+- [Client-Server Architecture](https://algomaster.io/learn/system-design/client-server-architecture)
+- [Microservices Architecture](https://medium.com/hashmapinc/the-what-why-and-how-of-a-microservices-architecture-4179579423a9) (refused automated reading)
+- [Serverless Architecture](https://algomaster.io/learn/system-design/serverless-architecture) (the repo's own link was dead; this is the published page, public part only)
+- [Peer-to-Peer (P2P) Architecture](https://www.spiceworks.com/tech/networking/articles/what-is-peer-to-peer/)

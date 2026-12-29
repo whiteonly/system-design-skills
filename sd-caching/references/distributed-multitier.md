@@ -10,6 +10,19 @@
 | Embedded data grid | Sum of heaps | ~100 ns local, else network | Product-specific | JVM estates wanting compute near data |
 | Sidecar or proxy (mcrouter, Envoy, twemproxy) | Backing pool | Adds a small hop | Same as pool | Many languages, connection pooling, uniform policy |
 
+**On the app servers or on its own machines?** A 2024 [introduction to distributed caching](https://blog.algomaster.io/p/distributed-caching) compares the two by cost, latency and isolation. Memory decides more often. Take 20 app servers with 2 GB to spare on each:
+
+| Layout | Distinct data held | Effect of a deploy |
+|---|---|---|
+| Independent copy per server | about 2 GB, stored 20 times | Each restart empties one copy |
+| Same 40 GB as a shared partitioned pool | about 40 GB | None on the cache |
+
+Independent copies win only if the hot set fits in 2 GB and some disagreement is acceptable. Otherwise use the pool, with a small local tier in front.
+
+**Losing a node.** With 10 equal nodes, no replicas and a 95% hit rate, one loss drops the rate to 0.9 × 95 = 85.5%. Misses go from 5% to 14.5%, so the origin gets 2.9 times its normal load until the keys are refilled.
+
+> Source correction: the introduction presents replication as the normal way a distributed cache survives a failure, and locks or consensus as what keeps nodes in step. Memcached does neither. Redis replicates asynchronously, so a failover can lose recent writes. Treat a cache as something that may lose data or be slightly old.
+
 Notes on grids, from [a 2014 Hazelcast introduction](http://www.slideshare.net/tmatyashovsky/from-cache-to-in-memory-data-grid-introduction-to-hazelcast) (the product comparison in it is long out of date):
 - A **partitioned** grid keeps each entry on a primary and, with backup count 1, one backup node. A write waits for the backup's acknowledgement, and on failure the backup is promoted. The slides say no data is lost; that holds for one node failing, not for both at once.
 - A **grid** differs from a distributed cache by moving computation to the node that owns the data. If you will only `get` and `put`, a remote cache is simpler.

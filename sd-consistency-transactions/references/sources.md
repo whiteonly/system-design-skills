@@ -1,6 +1,6 @@
-# Sources (46 links)
+# Sources (50 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -109,3 +109,20 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 ### System design fundamentals
 
 - [Consistency Patterns](https://systemdesign.one/consistency-patterns/)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### Core Concepts
+
+- [CAP Theorem](https://algomaster.io/learn/system-design/cap-theorem)
+
+### Distributed System and Microservices
+
+- [Consensus Algorithms](https://medium.com/@sourabhatta1819/consensus-in-distributed-system-ac79f8ba2b8c)
+- [Distributed Locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)
+
+### System Design Tradeoffs
+
+- [Strong vs Eventual Consistency](https://blog.algomaster.io/p/strong-vs-eventual-consistency)

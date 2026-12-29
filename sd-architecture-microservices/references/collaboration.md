@@ -105,7 +105,7 @@ Conditions: conflicts must be rare (optimistic checks abort and retry), and *eve
 | Pattern | What it does | Use when | Fails by |
 |---|---|---|---|
 | Request-response | Ask and wait | Queries, immediate decisions | Cascading slowness |
-| Peer-to-peer | Direct exchange, no coordinator | Media calls, file distribution, gossip | Churn, NAT |
+| Peer-to-peer ([more](peer-to-peer.md)) | Direct exchange, no coordinator | Media calls, file distribution, gossip | Churn, NAT |
 | API gateway | One entry for clients | Many services, external clients | Logic creep, shared failure point |
 | Publish-subscribe | Broker fans out to subscribers | Independent reactions | Invisible consumers, duplicates |
 | Event sourcing | Store changes as an ordered log; state is a fold | Audit, temporal queries, ledgers | Schema evolution, erasure requests, replay time |

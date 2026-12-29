@@ -57,6 +57,8 @@ At 100,000 req/s:
 
 Going from 99% to 98% doubles origin load, so alert on miss rate, not on hit ratio. Track **request** hit ratio and **byte** hit ratio separately; small objects dominate the first, large ones the second (and your bill).
 
+**A good total can hide a bad route.** Say images are 95,000 of those 100,000 req/s at 99%, and an API is 5,000 at 20%. Images send 950 to the origin, the API 4,000. The total is a healthy 95%, while 5% of the traffic makes 81% of the origin load. Break the ratio down by route and sort by misses per second, not by ratio ([CDN chapter, 2026](https://algomaster.io/learn/system-design/content-delivery-network-cdn), gives the same warning without numbers).
+
 Hit ratio per object per site follows from its request rate r and TTL T: about `rT / (1 + rT)` for Poisson arrivals, where the TTL starts at the fetch. An object asked for once a minute in a site with a 60 s TTL hits 50%; with a 1 h TTL, 60/61 = 98.4%. Spreading traffic over more edge sites lowers r and thus the hit ratio. That is the case for tiers.
 
 Average latency: `h x edge + (1 - h) x (edge + origin)`. With h = 0.95, edge 20 ms, origin leg 180 ms: 19 + 0.05 x 200 = 29 ms. But p99 is still a miss at 200 ms. A CDN fixes the median, and only origin speed and stale serving fix the tail.

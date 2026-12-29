@@ -69,7 +69,12 @@ BASE (basically available, soft state, eventually consistent) describes a prefer
 - "JSON payloads", "it is faster", "joins are slow". Indexed joins returning a page of results take around a millisecond or less when cached.
 - "Schema changes are hard". They are manageable: [connections-migrations.md](connections-migrations.md).
 - "We do not know the schema yet". It moves fast for a few months and then settles. A Salesforce team that chose MongoDB for this reason later found the benefit smaller than expected ([case below](#cases)).
+- "We would only have to start writing the new field". That is half the change, although a 2026 [SQL and NoSQL comparison](https://algomaster.io/learn/system-design/sql-vs-nosql) lists it as the whole of it. Every reader must also handle the documents written before, or somebody backfills them.
 - "We will have to denormalize one day, so start now". A widely copied [scalability tutorial](https://web.archive.org/web/20220602114024/https://www.lecloud.net/post/7994751381/scalability-for-dummies-part-2-database) says to drop joins from day one because migrating a large dataset late is painful. The pain is real; the conclusion is not, since most systems never outgrow one primary, and the same tutorial admits you will need a cache on either path. Buy the option cheaply instead: a tenant or owner ID in every key, and data access behind one interface.
+
+**One company, two right answers.** The comparison linked above sets payments beside chat. Payments tie several rows together and attract reports nobody planned: relational. Chat has one dominant query (the newest messages of a conversation), a high append rate and rows that hardly change: wide-column. Turn that into a test. Is the main query fixed, is the data mostly appended, and does one key split it cleanly? Three yeses make a key-designed store reasonable once the rate demands it. One no is a reason to stay with SQL.
+
+> Source correction: its chat table uses conversation and send time as the whole primary key. That loses messages and lets partitions grow for ever; the repair is in [wide-column.md](wide-column.md), under the message table.
 
 Good fits often quoted for NoSQL are clickstream ingest, leaderboards, carts and sessions, hot lookup tables. Each also runs well on Postgres or Redis at moderate volume, so let the rate decide.
 
@@ -201,6 +206,15 @@ Each added store brings a synchronisation path, a backup scheme, an upgrade cycl
 - One owner of truth per fact. Everything else is derived and rebuildable.
 - Feed derived stores from a log (CDC or outbox), never by writing twice from the application. Two writes can half-fail and reorder.
 - Measure lag, and have a tested rebuild procedure with a known duration.
+
+**A shop, store by store.** This [2026 tour of database types](https://algomaster.io/learn/system-design/database-types) splits an online shop into orders, sessions, search and metrics, and advises starting with one relational database. What it leaves open is when each split is due and what a loss costs:
+
+| Store beside PostgreSQL | Derived? | Add it when | If it is lost |
+|---|---|---|---|
+| Redis for sessions | No | Session lookups are among the top statements by total time | Users sign in again. Carts are different: a lost cart is a lost sale, so keep them in the database or accept that risk in writing |
+| Search engine | Yes | Ranking, typo tolerance or facets are product requirements | Rebuild from the catalogue; know how long that takes |
+| Vector index | Yes | The index no longer fits in memory beside the orders | Re-embedding costs money and hours, so keep the vectors in cheap storage |
+| Time-series store | No | Metric writes compete with orders for log and cache | Dashboards lose history; no order is affected |
 
 ## Changing databases
 

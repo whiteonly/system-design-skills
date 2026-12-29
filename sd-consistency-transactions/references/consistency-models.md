@@ -36,6 +36,11 @@ You probably run an eventually consistent system already: any relational primary
 >
 > Its best advice: whether stale data is acceptable is a question for the business owner of that data, and one system can use several models at once.
 
+> **Source corrections**, to a June 2025 [comparison of strong and eventual consistency](https://blog.algomaster.io/p/strong-vs-eventual-consistency):
+> - It lists unique ID generation as needing strong consistency. IDs made from a node number plus a counter, or random UUIDs, need no coordination per ID. What needs it is claiming a *chosen* value, such as a username.
+> - It offers last-write-wins as one way to settle carts edited on two devices. That throws away one device's items; merge instead.
+> - Its example for monotonic writes promises that *other* users always see "Hello" before "World". The guarantee orders the writer's updates at each replica. A reader who moves between replicas also needs monotonic reads.
+
 Further reading: [Transactions across data centers](http://snarfed.org/transactions_across_datacenters_io.html).
 
 ## Linearizable vs serializable

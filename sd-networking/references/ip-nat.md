@@ -9,9 +9,13 @@ An IP address names an **interface**, not a device or a person. It does two jobs
 | Public | Globally routable | Needed only where the internet must start a connection to you |
 | Private | RFC 1918: `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` | Reused everywhere, so ranges collide on mergers and VPNs |
 | Shared (CGNAT) | `100.64.0.0/10` | Used by carriers, also borrowed for Kubernetes pod ranges |
-| Loopback, link-local | `127.0.0.0/8`, `169.254.0.0/16` | Cloud metadata lives at `169.254.169.254`; block it from server-side fetchers |
+| Loopback | `127.0.0.0/8`, `::1` | A service bound here answers only its own machine, and in a container only its own container |
+| Link-local | `169.254.0.0/16`, `fe80::/10` | A laptop whose only IPv4 address is one of these usually got no DHCP answer. Cloud metadata lives at `169.254.169.254`; block it from server-side fetchers |
+| Unspecified | `0.0.0.0`, `::` | As a bind address: every interface, public ones included. `0.0.0.0/0` in a route or rule: any IPv4 address |
 | Static | Fixed by configuration | Partner allowlists, DNS servers |
 | Dynamic | Leased by DHCP | Default everywhere else; refer to hosts by name |
+
+"Works on my machine, refused from outside" is often the loopback row: the process listens on `127.0.0.1`. Check with `ss -ltnp`. Binding to `0.0.0.0` fixes it and also exposes the port on every network the host touches, so add the firewall rule at the same time, or bind to the one private address ([IP address lesson, 2026](https://algomaster.io/learn/system-design/ip-address)).
 
 **Source correction:** a public address is not by nature shared by a whole household. That sharing is the effect of NAT. A server can hold its own public address.
 
@@ -40,6 +44,8 @@ inside each /18:       /24 public (balancers, NAT), /20 private apps, /24 data
 ```
 
 Sizing check: Kubernetes with one address per pod. 200 nodes × 30 pods = 6,000 pod IPs, and a rolling surge of 25% makes 7,500. A /20 (4,091 usable) is too small and a /19 (8,187) barely fits, so take a /18 or put pods in a separate secondary range.
+
+**What makes a subnet public is its route table, not its name.** On AWS, a default route to an internet gateway makes it public; a default route to a NAT gateway makes it private with outbound access; no default route makes it isolated. A server is directly reachable from the internet only if route, public address **and** security rule all allow it, so check those three in order. Data tiers normally need no default route at all.
 
 Overlapping ranges cannot be peered. Ways out, cheapest first: private endpoints (PrivateLink style) for the few services needed, NAT between the networks, then renumbering or IPv6.
 

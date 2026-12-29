@@ -29,6 +29,8 @@ Different actions should have different thresholds even for one node. Google's s
 
 Source correction: pull is sometimes said to cut network traffic. Each check costs a request and a response, so per check it is not cheaper than push; the gain is that the monitor chooses the pace.
 
+Source correction: a [short introduction to heartbeats (2024)](https://blog.algomaster.io/p/heartbeats-in-distributed-systems) says Elasticsearch nodes form a gossip network. They do not (recalled; check the docs for your version): an elected master checks the other nodes and they check the master, and the master publishes cluster state. The difference matters when you debug, because the master's view is the one that counts. The article also calls split brain rare. Plan for it wherever a missed heartbeat promotes something.
+
 **Timing.** With interval T and k misses allowed, worst-case detection is about `(k + 1) × T` plus the timeout. T = 1 s, k = 3 gives around 4 s. Keep k·T well above the longest expected pause (GC, live migration, disk stall), or handle pauses explicitly.
 
 Send heartbeats from the path that does the work. A dedicated heartbeat thread stays cheerful while the worker pool is deadlocked. But a heartbeat queued behind user traffic is lost under overload, turning load into "death". The usual answer is a separate high-priority channel whose content comes from checking worker progress.
@@ -54,7 +56,7 @@ Expected time until some member probes a dead node is about `e/(e-1)` = 1.58 per
 
 ### Gossip: choosing and sizing it
 
-A shared registry such as ZooKeeper gives every node one consistent view, but all liveness traffic goes through it. Gossip gives up the single view so that no node carries more than a fixed load. The [gossip overview](https://systemdesign.one/gossip-protocol/) (2023) sorts the variants usefully:
+A shared registry such as ZooKeeper gives every node one consistent view, but all liveness traffic goes through it. Gossip gives up the single view so that no node carries more than a fixed load. The [gossip overview](https://systemdesign.one/gossip-protocol/) (2023, [reposted here](http://highscalability.com/blog/2023/7/16/gossip-protocol-explained.html)) sorts the variants usefully:
 
 | Choice | Option | Behaviour | Use for |
 |---|---|---|---|

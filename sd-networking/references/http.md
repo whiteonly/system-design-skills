@@ -15,6 +15,16 @@ HTTP semantics (methods, status codes, headers: RFC 9110) are the same in every 
 
 **Idempotent is about the effect on the server, not the response.** A second DELETE may return 404 and is still idempotent. This is what makes automatic retry legitimate: proxies and browsers may resend idempotent requests when a reused connection dies. Every GET with side effects will eventually run twice. PATCH can be made safe to retry with `If-Match`, and POST with an idempotency key (`sd-api-design`).
 
+**What the status code tells a retrying client.** The usual rule is "4xx: fix the request, 5xx: try again later" ([HTTP lesson, 2026](https://algomaster.io/learn/system-design/http-https), which names 429 as the exception). There are more (recalled from RFC 9110 and its extensions):
+
+| Code | Treat as |
+|---|---|
+| 408, 425, 429 | retry: 408 on a new connection, 425 without early data, 429 after `Retry-After` |
+| 421 | retry once on a separate connection |
+| 501, 505 | permanent, although 5xx |
+| 502, 504, or a client timeout | outcome **unknown**: the server may have done the work, so retry only what is idempotent |
+| 500 | same doubt, and often a bug that will repeat; cap attempts |
+
 **PUT or PATCH.** PUT carries the whole new state: a field left out is a field removed, and the client may create a resource at a URL it chose. PATCH carries changes, and the server must apply all of them or none. Choose by what the body *means*, not by which fields the user may edit. Practical notes from a [developer thread](https://laracasts.com/discuss/channels/general-discussion/whats-the-differences-between-put-and-patch?page=1):
 
 - Frameworks such as Laravel route both to one handler, which often updates only the fields present. That is PATCH behaviour under a PUT label, and a client that relies on full replacement will leave stale fields behind.

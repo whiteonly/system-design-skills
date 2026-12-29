@@ -15,6 +15,15 @@ Concurrency across machines (distributed locks, consensus, isolation levels) is 
 
 A server with 16 cores and 10,000 open requests has concurrency 10,000 and parallelism at most 16.
 
+The two are independent, so all four combinations exist ([overview, 2024](https://blog.algomaster.io/p/concurrency-vs-parallelism)):
+
+| | Not parallel | Parallel |
+|---|---|---|
+| **Not concurrent** | A plain script | One job cut into pieces on many cores, or SIMD on one core |
+| **Concurrent** | Node event loop; threads on one core | A web server on 16 cores |
+
+**Source correction**: the overview gives web crawlers as an example of parallelism. A crawler mostly waits for remote servers, so *concurrency* is what speeds it up: one core can keep thousands of fetches open. Only parsing gains from more cores.
+
 One cook preparing three orders by switching while things fry is concurrent; three cooks are parallel ([article](https://newsletter.systemdesign.one/p/concurrency-is-not-parallelism), 2025, public part). More cooks do not help when everybody waits for the same oven: shared resources and coordination limit the gain. **Source correction**: the article says that while one thread holds a lock, another can use the CPU only after its release. A lock guards *data*, not the processor. Threads that do not need that lock keep running, and a thread waiting for it normally sleeps and gives its core away. That is why small, separate locks restore parallelism.
 
 ## Choosing a model

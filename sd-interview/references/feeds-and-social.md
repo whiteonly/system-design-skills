@@ -23,7 +23,7 @@ home_timeline: per user, capped list of (post_id, author_id, flags)             
 counters(post_id, likes, reposts, replies)                                          -- approximate, async
 ```
 
-Store both edge directions because you ask both questions: "who do I follow?" and "who must receive this?". A repost is a row that points at the original, so edits and deletions need one change. Partition posts by `post_id` for even load, and keep the author index separately; partitioning by author makes celebrity partitions hot.
+Store both edge directions because you ask both questions: "who do I follow?" and "who must receive this?". (On a single database node one table with a second index on `followee_id` does it; the second copy becomes necessary when you partition, since the index no longer lives with the rows.) A repost is a row that points at the original, so edits and deletions need one change. Partition posts by `post_id` for even load, and keep the author index separately; partitioning by author makes celebrity partitions hot.
 
 **API.**
 
@@ -152,12 +152,16 @@ GET  /v1/feed?cursor=      PUT /v1/photos/{id}/like     GET /v1/photos/{id}/comm
 
 **High-level design.** The client uploads straight to object storage with a presigned URL, so app servers never carry image bytes. Completion triggers a queue; workers strip location metadata, generate renditions, compute a blur placeholder, and scan for policy violations; then the photo becomes visible and fan-out begins (the hybrid model above).
 
+**Posts with several photos or videos.** Separate `posts(post_id, ...)` from `media(media_id, post_id, position, status)`. The client uploads the files in parallel, each with its own signed URL, then sends the *upload IDs*. The server checks that each object exists, belongs to this user and is an allowed type; it never trusts media URLs sent by the client. The post becomes visible when its last file is ready, in one conditional update, so no reader sees half a carousel.
+
 **Deep dives.**
 
 - *Renditions.* Generate the common sizes at upload and rare ones on demand at the edge. Use AVIF or WebP with a JPEG fallback.
 - *Likes.* 5 billion a day is 58k/s, and one viral photo can take thousands a second. Store each like as a row for correctness ("did I like it?"), count with sharded counters aggregated asynchronously, and update the client optimistically.
 - *Small-file storage.* With billions of small files, a filesystem spends several disk reads on metadata per photo. Facebook's Haystack packs photos in large volumes and keeps the offsets in memory, for about one read per photo ([paper](https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Beaver.pdf)). (`sd-storage`)
 - *Stories.* A separate table with a 24-hour TTL, a ring of "authors with unseen stories", and view receipts.
+
+> Source corrections to the [AlgoMaster Instagram lesson](https://algomaster.io/learn/system-design-interviews/design-instagram) (June 2026). (1) 36.5 billion posts a year x 500 B is 18 TB of metadata, not 90 TB. (2) "50 billion feed requests a day" counts *posts seen*; at 10 posts a page it is 5 billion requests, 58k/s. (3) Its feed API pages by number, so new posts shift the pages; use a cursor. (4) It copies caption and URL into every follower's list; keep IDs there, or an edit must find millions of copies. Its useful number: with 20% of uploads being 10 MB videos, video is 200 of 280 TB a day, so clips, not photos, decide the storage bill.
 
 **Bottlenecks.** Processing queue lag at peak (autoscale on oldest message age), hot photos (edge), origin storms after a cache purge (origin shield). **Follow-ups.** Albums, explore page (recommendations, `search-crawl-rank.md`), private accounts with signed URLs, deleting everywhere within a legal deadline. Early designs were small: [Instagram at 14 million users](http://highscalability.com/blog/2011/12/6/instagram-architecture-14-million-users-terabytes-of-photos.html).
 
@@ -220,7 +224,7 @@ Every step expands one full level, so the first meeting node gives a shortest pa
 
 > Source corrections: the reference code fetches one friend per remote call, which is the main cost. It advises starting from people with many friends; the useful rule is to expand the *smaller* frontier. It also names GraphQL as a graph query language: GraphQL is an API query language, and graph databases use Cypher, Gremlin or GQL.
 
-**Bottlenecks.** Super-nodes (cap friends, or sample), tail latency across shards, privacy (a hidden friend list must not be revealed through a path; filter edges by viewer). **Follow-ups.** Mutual friends (intersect two sorted lists, O(a + b)); friend suggestions (count two-hop neighbours: 50 x 50 = 2,500 candidates, then a model); weighted closeness (Dijkstra); blocked users. Real systems: [TAO](https://cs.uwaterloo.ca/~brecht/courses/854-Emerging-2014/readings/data-store/tao-facebook-distributed-datastore-atc-2013.pdf), [Who to Follow](https://web.stanford.edu/~rezab/papers/wtf_overview.pdf).
+**Bottlenecks.** Super-nodes (cap friends, or sample), tail latency across shards, privacy (a hidden friend list must not be revealed through a path; filter edges by viewer). **Follow-ups.** Mutual friends (intersect two sorted lists, O(a + b)); friend suggestions (count two-hop neighbours: 50 x 50 = 2,500 candidates, then a model; order by the number of shared friends *before* the limit, and exclude the user, who is also a friend of their friends); weighted closeness (Dijkstra); blocked users. Real systems: [TAO](https://cs.uwaterloo.ca/~brecht/courses/854-Emerging-2014/readings/data-store/tao-facebook-distributed-datastore-atc-2013.pdf), [Who to Follow](https://web.stanford.edu/~rezab/papers/wtf_overview.pdf).
 
 ## Design graph search
 

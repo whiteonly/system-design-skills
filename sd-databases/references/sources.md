@@ -1,6 +1,6 @@
-# Sources (207 links)
+# Sources (215 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -345,3 +345,21 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 - [Bloom Filter](https://systemdesign.one/bloom-filters-explained/)
 - [16 Database Types](https://newsletter.systemdesign.one/p/types-of-databases-and-when-to-use-them) (public part only)
 - [Quotient Filter](https://systemdesign.one/quotient-filter-explained/)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### Database Fundamentals
+
+- [Databases Types](https://algomaster.io/learn/system-design/database-types)
+- [ACID Transactions](https://algomaster.io/learn/system-design/acid-transactions)
+- [SQL vs NoSQL](https://algomaster.io/learn/system-design/sql-vs-nosql)
+- [Database Scaling](https://blog.algomaster.io/p/system-design-how-to-scale-a-database)
+- [Database Indexes](https://algomaster.io/learn/system-design/indexing)
+- [Bloom Filters](https://algomaster.io/learn/system-design/bloom-filters)
+
+### Must-Read Distributed Systems Papers
+
+- [Bigtable: A Distributed Storage System for Structured Data](https://static.googleusercontent.com/media/research.google.com/en//archive/bigtable-osdi06.pdf)
+- [The Log-Structured Merge-Tree (LSM-Tree)](https://www.cs.umb.edu/~poneil/lsmtree.pdf)

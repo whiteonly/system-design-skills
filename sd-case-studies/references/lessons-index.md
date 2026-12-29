@@ -13,6 +13,7 @@ Contents: Lookup by problem, Recurring lessons, Practical system design, Company
 | Problem | Precedent | Counter or limit | File |
 |---|---|---|---|
 | Relational database out of room | Figma: replicas, split by table group, then shard | Stack Overflow 2016: stayed on a few big servers | LS |
+| Move a huge key-lookup table to another store, live | Canva: queue of changed IDs, worker copies the current row, newest first | Lists by owner wait for the full copy; ad-hoc SQL is lost | LS |
 | Shard MySQL without building it all | Slack adopts Vitess | Pinterest shards by hand with location in the ID | MR, SF |
 | IDs without an ID service | Instagram, Pinterest 64-bit layouts | Creation time leaks; Pinterest objects can never move shard | SF |
 | One customer outgrows its shard | Slack leaves workspace sharding | Shopify pods keep it, with large shops as the hard case | MR, MC |
@@ -144,7 +145,7 @@ Architecture articles in the sources and where they are treated. Those marked * 
 | Amazon | MC, CP | PayPal | MC |
 | Apple AirTag | MC | Pinterest | SF, DP |
 | Bluesky | SF | Playfish | WC |
-| Canva | MR | PlentyOfFish | WC |
+| Canva | MR, LS | PlentyOfFish | WC |
 | Cinchcast | VP | Prime Video | IR |
 | DataSift | WC | Quora* | SF |
 | Discord | MR | Reddit | SF, IR |
@@ -193,6 +194,7 @@ Each source below was read in full in December 2026, except where marked as a fr
 | Apple AirTag 2025 (free part) | Let nearby devices that already have power and a network do the costly work, and encrypt the result so that they and the server cannot read it. | [marketplaces-commerce](marketplaces-commerce.md) |
 | Bigtable, 2006 | Row key design is the schema, and simple protocols on well-used features beat clever ones on rarely used features. | [classic-papers](classic-papers.md) |
 | Bluesky 2025 (free part) | Let users write only to their own store and derive every count and feed from a shared stream. | [social-feeds](social-feeds.md) |
+| Canva media 2022 | Replicate by queueing only the ID that changed and copying the current row, so order and repeats stop mattering, and move hot data first. | [lean-and-storage](lean-and-storage.md) |
 | Canva 2024 | Multiplex many long-lived streams over few internal connections, with flow control for each stream. | [messaging-realtime](messaging-realtime.md) |
 | Chubby, 2006 | Fence locks with a generation number, and expect users to treat a nearly always available service as if it never fails. | [classic-papers](classic-papers.md) |
 | Cinchcast 2012 | Move the workload that does not fit (text search, sessions) out of the main database before scaling the database itself. | [video-pipelines](video-pipelines.md) |

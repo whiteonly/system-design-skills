@@ -2,7 +2,7 @@
 
 ## Finding single points of failure
 
-Draw one request end to end, then ask of every box, arrow and human: what happens if this is gone, slow, or wrong? Compute is the easy part. The usual hidden ones:
+Draw one request end to end, then ask of every box, arrow and human: what happens if this is gone, slow, or wrong? Compute is the easy part. Start from one user operation, such as checkout, and repeat the walk for the tools you need to *deploy and recover* ([walkthrough, 2026](https://algomaster.io/learn/system-design/single-point-of-failure-spof)); in Facebook's October 2021 outage those depended on the same broken network. The usual hidden ones:
 
 | Layer | Hidden single point | Fix |
 |---|---|---|
@@ -46,6 +46,19 @@ Not every single point must go. Ranking by `probability × blast radius × time 
 
 N+2 matters: one node is in maintenance when another dies. Load balancing is what makes redundant copies useful, and monitoring is what tells you that you have silently dropped to N.
 
+**Decide what you want to survive**, per service, before choosing a model. Each step contains the ones above it ([survival goals, Cockroach Labs](https://www.cockroachlabs.com/blog/what-is-fault-tolerance/)):
+
+| Survive loss of | Needs | Still kills you |
+|---|---|---|
+| A node | Copies on different hosts | Zone power, network |
+| A zone | Copies in 3 zones, spare capacity | Regional control plane, bad deploy |
+| A region | Second region with data, tested traffic switch | Account closure, global config push, provider-wide identity |
+| A provider | Second provider or own site, only portable services | Your own bugs, copied to both |
+
+The last column is ours. Most services need the second row. For the fourth, weigh the loss of managed services and the doubled skills against a rare event; an independent *backup* elsewhere gives much of the benefit.
+
+Two cautions about that source. It is a database vendor's page, and its story of a customer saving millions by migrating names no company and shows no calculation. Its other point is sound: tolerating faults does not make you available if upgrades and schema changes still need downtime.
+
 **Capacity per zone.** To lose one zone of n and stay up without scaling, run at most `(n-1)/n` busy:
 
 | Zones | Max utilisation | Provisioned vs. need |
@@ -62,11 +75,13 @@ Keep working with what you already have when the control plane is down. Autoscal
 
 ## Active-passive and active-active
 
-**Active-passive.** One serves; the standby receives replicated state and health signals. On failure the standby takes over a virtual IP, DNS name or registry entry.
+**Active-passive.** One serves; the standby receives replicated state and health signals. On failure the standby takes over a virtual IP, DNS name or registry entry. The [vendor glossary (Druva)](https://www.druva.com/glossary/what-is-a-failover-definition-and-related-faqs) covers the vocabulary.
 
 **Active-active.** All serve, balanced by a load balancer or DNS. For stateless services this is the default. For writable data it needs one of: partitioned ownership (each key has one writer), a consensus group, or conflict resolution (last write wins loses data; CRDTs fit few data types). "Two primaries, either can write anything" is the version to avoid.
 
 Active-active has a quiet advantage: both paths are exercised constantly, so failover is a routing change to something known to work. A passive side that never takes traffic is a hypothesis. If you must have one, send it a slice of reads or swap roles on a schedule.
+
+Source correction: that glossary says high-availability clusters recover without data loss, and that a passive node saves cost since it is mostly idle. Neither follows. With asynchronous replication the unreplicated writes are lost, whatever the cluster is called. And an idle node is still paid for: two active nodes capped at 50% and one active plus one standby buy the same usable capacity. Active-active outage is not zero either: requests in flight on the dead node fail until it is ejected.
 
 Source correction: a source says a backup must be promoted by hand. That is one policy. Automatic promotion is normal, provided a quorum decides and the old primary is fenced. Manual makes sense across regions, where false alarms are costly.
 

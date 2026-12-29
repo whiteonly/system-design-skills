@@ -2,7 +2,7 @@
 
 22 skills that help Claude design, review and explain large software systems: 21 topic skills, plus a `system-design` router that picks the right ones.
 
-They were built from eight well-known system design repositories, then extended by reading more than 800 of the articles and papers those repositories link to.
+They were built from nine well-known system design repositories, then extended by reading more than 900 of the articles and papers those repositories link to.
 
 ## The skills
 
@@ -82,7 +82,7 @@ Or call one directly, for example `/system-design` or `/sd-caching`.
 - **Written by AI.** Claude agents wrote these files in December 2026. Automatic checks covered structure, links between files and copied text, but no person has reviewed everything.
 - **Not tested in use.** How reliably Claude picks each skill, and how good the answers are, has not been measured.
 - **Some facts are from memory.** Many are marked "recalled", but not all. Check versions, limits and prices against current documentation.
-- **Many links could not be read.** Some sites block automated reading, including most Medium blogs, and other pages are gone or are videos. Charts and diagrams were not read.
+- **Many links could not be read.** Some sites block automated reading, including most Medium blogs, and other pages are gone or are videos. Videos were not watched: some interview designs were written from general knowledge instead, and say so. Charts and diagrams were not read.
 - **Some articles are only partly free.** 120 of the 225 newsletter articles from system-design-academy sit behind a sign-up or paywall. Only their public part was used, and they are marked "public part only" in the source lists.
 - **"Source correction" notes** mark places where an article looks wrong or out of date. Many rest on general knowledge and were not looked up.
 
@@ -97,6 +97,7 @@ The topics and links come from these repositories. Thank you to their authors an
 | [karanpratapsingh/system-design](https://github.com/karanpratapsingh/system-design) | CC BY-NC-ND 4.0 |
 | [InterviewReady/system-design-resources](https://github.com/InterviewReady/system-design-resources) | GPL-3.0 |
 | [binhnguyennus/awesome-scalability](https://github.com/binhnguyennus/awesome-scalability) | MIT |
+| [ashishps1/awesome-system-design-resources](https://github.com/ashishps1/awesome-system-design-resources) | GPL-3.0 |
 | [systemdesign42/system-design-academy](https://github.com/systemdesign42/system-design-academy) | CC BY-NC-ND 4.0 |
 | [checkcheckzz/system-design-interview](https://github.com/checkcheckzz/system-design-interview) | None found |
 | [chiphuyen/machine-learning-systems-design](https://github.com/chiphuyen/machine-learning-systems-design) | None found |

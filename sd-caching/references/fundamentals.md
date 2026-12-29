@@ -18,6 +18,8 @@ Worked: cache 1 ms, database 20 ms. `h = 0.90` gives 3 ms average; `h = 0.99` gi
 
 At 50,000 rps, `h = 0.99` sends 500 rps to the origin and `h = 0.95` sends 2,500. A four-point drop in hit rate is a fivefold rise in load. Alert on miss *rate per second*, not on hit ratio alone.
 
+A high ratio can still leave a large absolute load: 10 million rps at 95% is 500,000 rps at the origin ([caching lesson, 2026](https://algomaster.io/learn/system-design/what-is-caching)). And that is the *warm* figure. If the same origin is sized for 600,000 rps, it fails as soon as the hit rate falls below 94%. Work out that break-even rate for your own system, and compare it with what one lost cache node does.
+
 **Cache terms.** Hit: served from the cache. Miss: not present, or present but unusable. Compulsory miss: first ever access. Capacity miss: evicted for space. Conflict miss: evicted by placement limits (slabs, set associativity). Coherence miss: invalidated by a write. Classifying the misses tells you the fix: capacity needs memory or a better policy; coherence needs a different invalidation scheme; compulsory needs warming or prefetch.
 
 > Source correction: one source calls hits "hot, warm or cold" by which CPU level (L1 to L3) served them. In system design practice a cold cache means an *empty or unrepresentative* one, typically after a restart, and a warm cache has its working set loaded.

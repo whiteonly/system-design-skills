@@ -110,6 +110,30 @@ CREATE UNIQUE INDEX one_live_attempt ON payment_attempt (payment_id)
 
 The partial unique index is the cheapest double-charge defence available: a second attempt cannot exist until the first is *known* to have failed. Relax `captured <= amount` if you support tips or over-capture.
 
+### One model for cards and everything else
+
+Card payments mislead designers, because cards are the exception. Two questions sort all methods ([Stripe's account of its first ten years of payment APIs](https://stripe.com/blog/payment-api-design), December 2020):
+
+| | Known at once | Known hours or days later |
+|---|---|---|
+| **Customer does nothing more** | Cards | ACH, SEPA, Bacs and BECS debit |
+| **Customer must act** (bank page, app, voucher) | Cards with 3-D Secure, iDEAL, Alipay | Bitcoin, Multibanco, paper cheques |
+
+(The two questions and the methods are from the post. Which side of the lower row a method belongs on is our reading; check its documentation.)
+
+**What went wrong when a card model was stretched.** Stripe began in 2011 with a client-made *Token* and a server-made *Charge*. ACH added a `pending` state, Bitcoin a separate receiver object, and in 2015-2017 a client-side *Source* covered all methods but still had to be turned into a Charge. Merchants then ran two state machines, one in the browser and one on the server. The costly case: a customer pays on the bank's page and closes the tab. The server never creates the Charge, and the money goes back some hours later. The webhook that rescued this was itself lost whenever the merchant's server was down.
+
+**What replaced it (2018).** *PaymentMethod*: how to pay, reusable, no state. *PaymentIntent*: what to collect, created on the server first, with the only state machine. Rules worth copying into your own `payment` table and API:
+
+- **Your server must not be a link in the chain that collects money.** Record the intent before the customer leaves for the bank. The webhook then only *reports* success, and its delay costs time, not a sale.
+- **A failed attempt does not fail the payment.** The intent returns to "needs a payment method", and the same object takes the next card. In the schema above: many `payment_attempt` rows, one `payment`.
+- **`requires_action` with a typed action** (redirect, show a voucher, run 3-D Secure). The client handles kinds of action, not brands.
+- **Details that belong to one method go in one typed field** (`details: {type: "oxxo", oxxo: {...}}`). Before that, the Charge had grown from 11 to 36 properties, and creating one from 5 to 14 parameters.
+
+**Changing an API that merchants built on.** Design took five people three months; the rollout took almost two years. Each PaymentIntent still produced a Charge, so that reports and support tools of the merchant kept working and only checkout had to move. Offering old and new guides by the reader's country failed: companies started on the simple one and had to begin again to sell abroad. What worked was one API with a simple mode, a flag (`error_on_requires_action`) that refuses payments needing another step. Removing the flag is the upgrade.
+
+Limits: this is Stripe's view of its own product, and it admits that card-only merchants got a harder integration. If you accept only cards in one country, the simple mode is enough, but keep the intent and attempt tables.
+
 ### Money representation
 
 Integer minor units plus ISO 4217 currency, with the exponent looked up, never assumed: JPY 0, USD 2, KWD and BHD 3. Never binary floats. Use wider precision (e.g. `numeric` or micro-units) for unit prices and FX rates, and round once at a defined point. Splitting 100 cents three ways gives 34, 33, 33: allocate remainders deterministically so that parts always add up.

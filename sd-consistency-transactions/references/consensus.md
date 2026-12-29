@@ -17,6 +17,14 @@ Do not write your own. Use etcd, ZooKeeper, Consul or a database that embeds it.
 - Every commit costs at least a majority round trip and a durable write.
 - Consensus does not scale writes: more members make it slower. Scale by running many groups (one per shard).
 
+**Byzantine agreement in short.** Needed when members may lie, not just stop: several organisations without a trusted operator. Inside one company, crash tolerance is normally enough. PBFT, recalled from the protocol rather than taken from the article below:
+- n = 3f + 1 members, quorums of 2f + 1. Four members tolerate one liar, seven tolerate two.
+- *Pre-prepare*: the primary proposes an order. *Prepare*: members tell each other what they received, so a primary that sent different proposals is caught. *Commit*: they confirm that a quorum prepared, so the order survives a change of primary.
+- Prepare and commit are all-to-all, so messages grow with n². Groups stay small.
+- The client accepts a result after f + 1 equal replies, because one of them must be honest.
+
+> Source corrections, to a 2023 [overview of consensus](https://medium.com/@sourabhatta1819/consensus-in-distributed-system-ac79f8ba2b8c): its step list goes from the primary's broadcast straight to execution and leaves out the prepare and commit exchange, which is what makes the order safe. It asks for equal replies from two thirds of the nodes; f + 1 is enough. It lists Paxos and Raft beside PBFT without saying that they tolerate crashes only. And it calls crashes easy, since a dead node can be ignored. A dead node looks the same as a slow one, which is why FLP applies and why quorums are needed.
+
 ## Paxos
 
 Single decree, with proposers and acceptors:

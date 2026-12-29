@@ -13,6 +13,8 @@ The other resilience patterns have their own files: retry in [timeouts-and-retri
 
 Order from outside in: `fallback( retry( breaker( bulkhead( timeout( call )))))`. With the breaker inside the retry, each attempt is counted and an open breaker stops the loop at once; make "breaker open" non-retryable against the same target.
 
+A gentle [introduction with diagrams (2021)](https://medium.com/geekculture/design-patterns-for-microservices-circuit-breaker-pattern-276249ffab33) shows the reason in numbers: 100 server threads, one slow dependency, and soon 98 of them wait for it while calls to healthy services queue.
+
 If you can have only one, take timeout plus concurrency limit. A bulkhead limits damage from the first request; a breaker needs enough failures first.
 
 ## Circuit breaker
@@ -86,7 +88,7 @@ class Breaker:
                 self._trip()
 ```
 
-Add a lock for threads and jitter on the cool-down. A probe whose caller dies must still call `after`, or half-open jams: use try/finally.
+Add a lock for threads and jitter on the cool-down. **What to probe with:** the code uses real calls. The alternative in the introduction above is a background ping while the breaker stays open. A ping risks no user request, but proves only that the ping works; a service whose database is down may still answer it. Use a ping to decide *when* to go half-open, and real calls to close. A probe whose caller dies must still call `after`, or half-open jams: use try/finally.
 
 ### Settings and why
 

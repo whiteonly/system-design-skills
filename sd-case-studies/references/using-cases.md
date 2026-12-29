@@ -122,6 +122,8 @@ The most transferable material in this whole collection is how the changes were 
 
 Figma adds one refinement: separate *logical* sharding (the application behaves as if sharded, through views on one physical database, reversible by configuration) from *physical* sharding (data moves) [V]. The risky behaviour change is then tested without the irreversible step.
 
+Canva replaces step 2 with a queue: each write or read sends only the *ID*, and a worker copies the current row from the old store. That avoids half-failed dual writes and needs no ordering, at the price of a short lag ([lean-and-storage.md](lean-and-storage.md)) [V].
+
 Watch during migration: mismatch rate, dual-write failure count, replication or CDC lag, backfill rate, p99 on both paths, and the age of the oldest unreconciled row.
 
 ## Precedent brief template

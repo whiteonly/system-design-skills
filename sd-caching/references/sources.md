@@ -1,6 +1,6 @@
-# Sources (91 links)
+# Sources (96 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -157,3 +157,18 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 
 - [Top 5 Caching Patterns](https://newsletter.systemdesign.one/p/caching-patterns)
 - [Redis Use Cases](https://newsletter.systemdesign.one/p/redis-use-cases)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### Caching Fundamentals
+
+- [Caching 101](https://algomaster.io/learn/system-design/what-is-caching)
+- [Caching Strategies](https://algomaster.io/learn/system-design/caching-strategies)
+- [Cache Eviction Policies](https://blog.algomaster.io/p/7-cache-eviction-strategies)
+- [Distributed Caching](https://blog.algomaster.io/p/distributed-caching)
+
+### System Design Tradeoffs
+
+- [Read-Through vs Write-Through Cache](https://blog.algomaster.io/p/59cae60d-9717-4e20-a59e-759e370db4e5) (draft link; the topic is now part of Caching Strategies)

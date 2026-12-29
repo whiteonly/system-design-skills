@@ -15,6 +15,17 @@ Rule: the log record describing a change reaches durable storage before the chan
 - **Group commit**: many transactions share one flush. At 1 ms per flush a single connection manages about 1,000 commits/s, while 100 concurrent connections can reach tens of thousands.
 - **Torn pages**: an 8 KB page may be half written at power loss. Postgres logs a full page image on first change after a checkpoint; InnoDB uses a doublewrite buffer.
 
+What a crash leaves behind, for a transfer that debits one account and credits another (the example of this [2026 ACID lesson](https://algomaster.io/learn/system-design/acid-transactions)):
+
+| Crash happens | After recovery | What the client knows |
+|---|---|---|
+| Between the two updates | Neither is visible | Connection lost |
+| After the commit record is flushed, before the reply | Both are applied | Connection lost |
+| After the reply | Both are applied | Success |
+
+> Source corrections: the lesson says that after a crash in mid-transfer the application can safely retry. That is true if the commit did not happen, but the client cannot see whether it did. The first two rows look alike, and in the second a retry moves the money twice. Give the transfer an ID under a unique constraint, in the same transaction, and look it up before retrying (the lifecycle section of `isolation-and-anomalies.md` in sd-consistency-transactions).
+> Its transfer also finds accounts by name and does not check the result. If the second `UPDATE` matches no row, the transaction still commits and the money is gone: atomicity covers failures, not updates of zero rows. Address accounts by ID and roll back unless each statement reports exactly one row.
+
 Durability settings and what they cost you in a crash:
 
 | Setting | Loses |

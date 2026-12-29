@@ -5,7 +5,7 @@ description: "System design interview practice and complete worked designs. Use 
 
 # System design interviews
 
-Worked designs for about 60 problems, the method for running a round, estimation, mock interviews with a scoring rubric, mobile and front-end rounds, object-oriented design with tested code, and the behavioural and resume side of the loop.
+Worked designs for about 80 problems, the method for running a round, estimation, mock interviews with a scoring rubric, mobile and front-end rounds, object-oriented design with tested code, and the behavioural and resume side of the loop.
 
 ## How to work a problem here
 
@@ -64,11 +64,11 @@ Look for the *one hard thing* in each problem and spend most of the effort there
 |---|---|
 | URL shortener (TinyURL, Bitly), Pastebin, unique ID generator (Snowflake) | `links-and-ids.md` |
 | Twitter timeline and search, Facebook news feed, Facebook timeline, Instagram and picture sharing, social graph and shortest path, graph search, tagging service | `feeds-and-social.md` |
-| WhatsApp, Messenger, Facebook chat, chat on Redis, push notifications, email delivery, Gmail | `messaging-and-email.md` |
+| WhatsApp, Messenger, Facebook chat, chat on Redis, notification service (push, SMS, email, scheduled sends), email delivery, Gmail | `messaging-and-email.md` |
 | Live comments on a video, online presence, distributed counter (likes, viewers, unread badges), shared real-time platform | `live-interaction.md` |
 | Netflix, YouTube, live broadcast (ESPN), live social streaming (Twitch), music streaming (Spotify) | `video.md` |
 | Uber, DoorDash, AirTags, blurring faces and plates on maps | `location.md` |
-| Web crawler, Google search, query cache, Amazon sales rank, top-K, trending, recommendations | `search-crawl-rank.md` |
+| Web crawler, Google search, search autocomplete (type-ahead), query cache, Amazon sales rank, top-K, trending, recommendations | `search-crawl-rank.md` |
 | Key-value store, cache (Memcached), CDN, rate limiter, S3, garbage collection | `infrastructure.md` |
 | Google Docs, Dropbox, Kanban board (Trello) | `collaboration-and-files.md` |
 | BookMyShow, hotel and home booking (Airbnb, Booking.com), IRCTC, e-commerce, payment gateway (Stripe), subscriptions (Adobe), stock exchange, Mint | `commerce-and-money.md` |
@@ -78,10 +78,13 @@ Look for the *one hard thing* in each problem and spend most of the effort there
 | Mobile round: offline photo feed, sync engine, outbox, push, local database | `mobile-system-design.md` |
 | Front-end round: timeline UI, client store, pagination, windowed lists | `frontend-design.md` |
 | Scaling to millions on AWS, several datacentres | `scaling-and-regions.md` |
+| Job scheduler, distributed lock service, message queue (Kafka), load balancer, code deployment, online editor and judge (LeetCode), authentication, metrics and logging | `more-designs-platform.md` |
+| Zoom, Tinder, Reddit, Google Maps, Yelp and nearby places, flight booking, Shopify, digital wallet, UPI and instant payments | `more-designs-products.md` |
 | Parking lot, call center, deck of cards, hash map, LRU cache, chat server, circular array (classes and code) | `object-oriented-design.md` |
+| Vending machine (classes, state machine, giving change) | `object-oriented-more.md` |
 | "What happens when you type a URL", press Play, send money; I/O wait, Paxos, locks, isolation | `browser-and-low-level.md` |
 
-**A problem that is not listed**: match it by its hard part, then reuse the nearest design. Examples: Slack is chat with larger channels and search; Google Calendar is recurring events plus notifications; a job scheduler is durable timers (`analytics-and-ops.md`) plus leases; Yelp is the restaurant lookup in DoorDash; Reddit or Quora is a feed built per topic plus vote counting and ranking; type-ahead is top-K per prefix, precomputed (`sd-search-geo-bigdata`); a shareable favourites list is a small document with an access list.
+**A problem that is not listed**: match it by its hard part, then reuse the nearest design. Examples: Slack is chat with larger channels and search; Google Calendar is recurring events plus notifications, with reminders as jobs in a scheduler (`more-designs-platform.md`); Quora is Reddit with answers instead of comment trees (`more-designs-products.md`); a workflow engine is the job scheduler plus dependencies; a shareable favourites list is a small document with an access list.
 
 ## Reference map
 
@@ -91,7 +94,7 @@ Look for the *one hard thing* in each problem and spend most of the effort there
 | `references/estimation.md` | You need any number: latency, capacity, sizing formulas, worked examples |
 | `references/mock-and-study.md` | Mock interview, scoring, drills, microservices concept questions, study plans, books, papers |
 | `references/behavioral-and-resume.md` | Behavioural rounds, the introduction, STAR stories, resume bullets and tailoring |
-| The 18 design files above | A named problem; read only the section you need |
+| The 21 design files above | A named problem; read only the section you need |
 | `references/sources.md` | You need the original links |
 
 ## Going deeper

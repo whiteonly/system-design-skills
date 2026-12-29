@@ -26,6 +26,25 @@ A rate limit does not bound concurrency. 10 rps of 30-second requests is 300 in 
 | GCRA | 1 timestamp | configurable | same as token bucket | compact, Redis |
 | Concurrency | set of leases | n/a | needs expiry | slow endpoints |
 
+### Reading sample code critically
+
+The first five algorithms are described in a [2024 article](https://blog.algomaster.io/p/rate-limiting-algorithms-explained-with-code) with short classes in [Java](https://github.com/ashishps1/awesome-system-design-resources/tree/main/implementations/java/rate_limiting) and [Python](https://github.com/ashishps1/awesome-system-design-resources/tree/main/implementations/python/rate_limiting). Fine for learning the idea; do not ship them. From reading the code (December 2026, not run):
+
+| Where | Problem | Effect |
+|---|---|---|
+| Java `LeakyBucket` | Whole leaked items are computed with a cast to `int`, but the timestamp moves to now on *every* call, so the fraction is thrown away | At 1 leak/s and a call every 100 ms nothing ever leaks. Once full, it refuses everybody for as long as they keep calling |
+| Python `LeakyBucket` | Moves the timestamp only when something leaked, yet still drops the remainder | At 1 leak/s and a call every 0.7 s, one item leaves per 1.4 s: 71% of the promised rate |
+| Both `LeakyBucket` | Nothing is queued for later; accepted requests proceed at once | It is a meter, so output is *not* smoothed, unlike the article's description |
+| Both `SlidingWindowCounter` | The last active window becomes "previous" however long ago it was | After an idle hour, an old full window still counts. In Java the first request is refused. If two or more windows have passed, set previous to 0 |
+| Java windows and log | Time is cut to whole seconds | A window can be almost 1 s short; for a 1 s window, two full quotas can pass milliseconds apart |
+| Java window counters | A new window starts at the first request after expiry, not on a clock boundary | Two instances disagree on the window; Python aligns to the clock |
+| All Python classes | No lock around read, compare, write | Threads can exceed the limit. The Java methods are `synchronized` |
+| All | Wall clock, not a monotonic one | A clock set back drains the token bucket, below zero if the step is large; a jump forward fills it |
+| All | One object is one key, in one process | You need a map per client. Without eviction it grows with every new address, which an attacker controls |
+| Python files | The demo runs at import, with `sleep(60)` in the window versions | Importing the class blocks for about a minute |
+
+The remainder fix: advance the timestamp by `leaked / rate`, not to now. Or keep a fractional level, as in the token bucket below, or use GCRA, which has no such rounding.
+
 ### Fixed window
 `count[key, floor(now/W)] += 1`. With 100/min a client can send 100 at 0:59 and 100 at 1:00: 200 in about a second. Everyone's window also resets at the same instant, which synchronises clients; offset windows by a hash of the key.
 
@@ -37,7 +56,7 @@ Weight the previous window by the part still in view:
 
 `estimate = previous × (1 - elapsed/W) + current`
 
-Limit 100/min, 15 s into the minute, previous 84, current 36: `84 × 0.75 + 36 = 99`, so one more is allowed. It assumes the previous window's traffic was even. [Cloudflare (2017)](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/) checked this on 400 million requests from 270,000 sources: 0.003% were decided wrongly, and the estimated rate was off by 6% on average. Three sources slightly over the limit (by less than 15%) got through; none under the limit was blocked. It costs one atomic increment and one read, which is why they preferred it to a leaky bucket under attack traffic. Memory for 1M keys: two counters at ~100 bytes each, about 200 MB. More, smaller sub-windows trade memory for accuracy. [Figma's alternative](https://medium.com/figma-design/an-alternative-approach-to-rate-limiting-f8a06cf7c94c) is another write-up to compare.
+Limit 100/min, 15 s into the minute, previous 84, current 36: `84 × 0.75 + 36 = 99`, so one more is allowed. Check `estimate + 1 <= limit`. Testing `estimate < limit` lets 99.5 through and ends at 100.5. It assumes the previous window's traffic was even. [Cloudflare (2017)](https://blog.cloudflare.com/counting-things-a-lot-of-different-things/) checked this on 400 million requests from 270,000 sources: 0.003% were decided wrongly, and the estimated rate was off by 6% on average. Three sources slightly over the limit (by less than 15%) got through; none under the limit was blocked. It costs one atomic increment and one read, which is why they preferred it to a leaky bucket under attack traffic. Memory for 1M keys: two counters at ~100 bytes each, about 200 MB. More, smaller sub-windows trade memory for accuracy. [Figma's alternative](https://medium.com/figma-design/an-alternative-approach-to-rate-limiting-f8a06cf7c94c) is another write-up to compare.
 
 ### Token bucket
 A bucket of capacity B refills at rate R. Take the cost or be refused. Refill lazily:

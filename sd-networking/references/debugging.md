@@ -41,6 +41,7 @@ Here the server accounts for 200 of 780 ms. Reuse, proximity and a smaller respo
 | Latency clusters at 5 s | DNS timeout | [dns.md](dns.md) |
 | One in N requests fails | One bad backend or one bad ECMP path | Test each address; vary source port |
 | Fails above some load, one destination | Port exhaustion or conntrack | [ip-nat.md](ip-nat.md) |
+| Data arrives damaged, no errors logged | Corruption in a proxy, device or driver, or a digest taken over different bytes | [checksums.md](checksums.md) |
 | Good ping, poor throughput | Window or loss limited | `iperf3`, `ss -ti` |
 | Fine from the office, bad from one ISP | Peering or anycast catchment | `mtr` in both directions |
 

@@ -30,6 +30,10 @@ HTTP servers cannot call a browser, so the client must open the path that update
 
 *Source correction:* [this introduction](https://newsletter.systemdesign.one/p/how-do-websockets-work) rejects SSE for shared document editing because the client needs a separate request to send data. Over HTTP/2 that request is one more stream on the open connection, so it is no reason by itself. What decides is the rate of client messages: keystrokes or cursor moves many times a second favour WebSocket, a comment every minute does not. The article also says Google Docs uses WebSockets; this was not verified here.
 
+**Ask whether an update may be lost.** It decides the backend more than the transport does. A chat message or a trade must be stored first and be recoverable. A typing indicator, a cursor or an old price is worthless a second later: send it from memory, never store or replay it, and drop it first under pressure. Most products carry both kinds on one connection, so mark each message type ([design lesson, 2026](https://algomaster.io/learn/system-design-interviews/realtime-updates)).
+
+**Socket.IO is not plain WebSocket.** Introductions describe it as WebSocket with long polling as a fallback ([example, 2025](https://blog.algomaster.io/p/long-polling-vs-websockets)). *Source correction (recalled; check your version):* by default it works the other way round, starting with long polling and upgrading. So one session is several HTTP requests, and behind a balancer without sticky sessions they hit different servers and fail with "Session ID unknown". Use stickiness or force the WebSocket transport. It also has its own message format, so a plain WebSocket client cannot talk to a Socket.IO server.
+
 Cost check: 100,000 clients polling every 5 s make 20,000 requests/s. Long polling with a 30 s hold makes about 3,333/s when idle, plus one per delivered event.
 
 ## Long polling mechanics
@@ -71,6 +75,8 @@ Traps:
 
 ## WebSocket
 
+A [short introduction (2024)](https://blog.algomaster.io/p/websockets) lists the usual uses and a warning worth repeating: some proxies and firewalls block it, so test on customer networks and plan a fallback. *Source correction:* it contrasts WebSocket with HTTP that closes after every response. Since HTTP/1.1 connections stay open by default, so what you save per message is the headers and the wait for a request, not a new TCP connection.
+
 Handshake: `GET` with `Connection: Upgrade`, `Upgrade: websocket`, `Sec-WebSocket-Key`; reply `101` with `Sec-WebSocket-Accept` (a SHA-1 of key plus a fixed GUID, proving the server speaks the protocol; it is not security). RFC 8441 and RFC 9220 carry it over HTTP/2 and HTTP/3. After that come frames: 2-14 bytes of overhead, client-to-server frames masked.
 
 It gives you ordered messages on *one* connection, and nothing else. You must design:
@@ -109,12 +115,17 @@ Separate the tier that *holds sockets* from the tier with business logic, so tha
 
 Redis Pub/Sub is at-most-once: a subscriber away for a second misses messages. So **store first, then notify**, and let the client recover by sequence number. The live path is an optimisation over the durable log.
 
+**Close the gap when resuming.** If the server reads the missed messages and *then* subscribes, anything published in between is lost, and no error shows it. Subscribe first and buffer, read the log after the client's last number, send that, then send the buffer, dropping numbers already sent. The client drops duplicates too. Numbers must also become visible in order: with a database sequence, a slow transaction can commit 902 after 903 was read ([pagination-filtering.md](pagination-filtering.md), late arrivals). Assign the number per channel under a lock, or in one writer.
+
+**Registry or pub/sub?** With a registry, a message to a 500-member group needs up to 500 lookups; with one pub/sub channel per room it is one publish. With a channel per *user*, pub/sub needs a subscription for each connected user, so 10 million online users mean 10 million subscriptions. Rooms suit pub/sub. Direct messages at very large scale suit a registry.
+
 **Fan-out**: 1 message to a room of 100,000 is 100,000 socket writes. At 20 messages/s this is 2 M writes/s. Encode once and share the buffer, coalesce updates (e.g. every 100 ms), sample for huge audiences, or use a tree of relays.
 
 ## Capacity
 
 - **Memory** is usually the first limit. Budget by measurement; with 40 KB per connection (kernel buffers, TLS, application), 1 M connections need 40 GB, so perhaps 10-20 nodes of 50,000-100,000 with room for failover.
-- **File descriptors**: raise `nofile`. **Ports**: 64K is not a server-side limit, since connections are distinguished by the 4-tuple. It does bind a proxy → backend pair: about 28,000 with Linux's default ephemeral range (32768-60999) per destination IP and port.
+- **Node count** follows connections, not requests/s: 10 million online at 50,000 per node is 200 nodes, plus the spare share you need to lose a zone.
+- **File descriptors**: raise `nofile` (the soft limit is often 1,024 per process). **Ports**: 64K is not a server-side limit, since connections are distinguished by the 4-tuple. It does bind a proxy → backend pair: about 28,000 with Linux's default ephemeral range (32768-60999) per destination IP and port.
 - **Heartbeats**: 1 M connections / 30 s = 33,333 pings/s, plus replies.
 - **Idle limits**: every hop has one; the heartbeat must be shorter than the smallest. Managed services add hard ones: Amazon API Gateway WebSocket has a 10-minute idle limit, 2-hour maximum duration, 128 KB messages in 32 KB frames, and 500 new connections/s per account and Region by default (checked December 2026).
 - **Autoscale** on connections and egress, not CPU. New nodes get no existing connections, so use least-connections balancing and gradual shedding.
@@ -123,7 +134,7 @@ Redis Pub/Sub is at-most-once: a subscriber away for a second misses messages. S
 
 A node with 50,000 connections dies. If all return within 10 s, the others face 5,000 TLS handshakes/s, plus auth, plus resubscription, plus replay; over 60 s it is 833/s.
 
-- Client: exponential backoff with **full jitter**, first retry randomised over several seconds, reset only after a stable period.
+- Client: exponential backoff with **full jitter**, first retry randomised over several seconds, reset only after a stable period. Two details decide whether this works. Published samples often draw the first wait from 0-1 s, which still puts all 50,000 clients on the survivors within one second; 0-15 s makes it 3,333/s. And samples that reset the counter as soon as the socket opens loop at full speed when a server accepts and then drops them; reset after about 60 s of stable connection.
 - Server: admission limit on new connections (503 before the upgrade), cached auth, TLS session resumption.
 - Drain on deploy: stop accepting, then send "reconnect within a random 0-300 s" hints or close in slices (close code 1001 or 1012). 50,000 over 5 minutes = 167/s.
 - Replay from an in-memory ring buffer per channel, not from the database.

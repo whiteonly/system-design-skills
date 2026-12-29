@@ -2,7 +2,7 @@
 
 ## What it is
 
-Serverless means the provider owns capacity, patching and scaling, and you pay by use. It covers **functions** (Lambda, Cloud Functions, Azure Functions), **serverless containers** (Cloud Run, Fargate, Azure Container Apps) and **managed services** (queues, object storage, DynamoDB). It is a deployment and operations choice, separate from modularity: a well-structured app may run on it, and a distributed monolith may too.
+Serverless means the provider owns capacity, patching and scaling, and you pay by use. It covers **functions** (Lambda, Cloud Functions, Azure Functions), **serverless containers** (Cloud Run, Fargate, Azure Container Apps) and **managed services** (queues, object storage, DynamoDB). It is a deployment and operations choice, separate from modularity: a well-structured app may run on it, and a distributed monolith may too. What stays yours is the design: events, retries, limits, cold starts and cost ([lesson, 2026](https://algomaster.io/learn/system-design/serverless-architecture); only its introduction is public).
 
 ## Decision
 

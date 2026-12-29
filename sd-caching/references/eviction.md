@@ -46,7 +46,7 @@ class LRU:
 
 **CLOCK (second chance).** FIFO in a ring with one reference bit: the hand clears set bits and evicts the first clear one. Approximates LRU with no list movement. PostgreSQL's buffer manager uses a clock-sweep with a small usage counter.
 
-**TTL.** Expiry, not replacement. It bounds staleness and frees space as a side effect, but it does not tell you what to drop when memory is full and nothing has expired. Lists of "eviction strategies" often include it, along with two-tier caching, which is a topology (`distributed-multitier.md`).
+**TTL.** Expiry, not replacement. It bounds staleness and frees space as a side effect, but it does not tell you what to drop when memory is full and nothing has expired. Lists of "eviction strategies" often include it, along with two-tier caching, which is a topology (`distributed-multitier.md`). One such list ([January 2025](https://blog.algomaster.io/p/7-cache-eviction-strategies)) is still useful for teaching, because it traces LRU, LFU and FIFO by hand on a cache of three entries. Read one line with care: it credits LRU with keeping *frequently* used items. LRU looks only at the last access, so one scan of cold keys pushes out an item read a thousand times.
 
 > Source correction: one source says FIFO and LIFO evict by order of *access*. They go by order of insertion. Eviction by access order is LRU and MRU.
 

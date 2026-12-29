@@ -45,7 +45,7 @@ redirect: browser -> CDN/edge -> redirect service -> cache -> KV store
 | Counter with leased ranges | By construction | One lease per million codes | Guessable sequence unless permuted |
 | Pre-generated key service | By construction | A key database, and a service to run | More moving parts for the same result |
 
-Recommendation: random with "insert if absent". It has no extra component and the maths supports it. Use leased ranges if the store has no cheap conditional write. Each server takes a block of 1M from a strongly consistent store; a crash wastes the remainder, which is harmless (3.52 trillion / 1M = 3.5 million blocks).
+Recommendation: random with "insert if absent". It has no extra component and the maths supports it. Use leased ranges if the store has no cheap conditional write. Each server takes a block of 1M from a strongly consistent store; a crash wastes the remainder, which is harmless (3.52 trillion / 1M = 3.5 million blocks). "Strongly consistent" matters: the AlgoMaster lesson linked in deep dive 2 hands out blocks from a Redis counter. Redis replicates asynchronously, so a failover can forget the last increment and give one block to two servers. Its conditional insert then turns duplicates into retries; without that insert they would overwrite links.
 
 Sequential codes can be enumerated, so anyone can scrape every link. Permute the counter through a small Feistel network or a multiplicative step modulo 62^7 before encoding:
 
@@ -83,7 +83,7 @@ If you do pre-generate: 56.8 billion 6-character keys x 6 B is 341 GB. Hand keys
 
 301 looks cheaper but gives up click counts and the ability to disable a malicious link. 307 differs from 302 in that the browser must repeat the original method and body, which matters only for links that receive a `POST`.
 
-> Source correction: the [article](https://systemdesign.one/url-shortening-system-design/) picks 301 with `Cache-Control: public` "to prevent caching on the client". `public` *allows* shared caches; browsers cache too. To cache at the edge but not in the browser, send `max-age=0, s-maxage=60`, and then count clicks from edge logs, because your servers no longer see them all.
+> Source correction: the [article](https://systemdesign.one/url-shortening-system-design/) picks 301 with `Cache-Control: public` "to prevent caching on the client". `public` *allows* shared caches; browsers cache too. To cache at the edge but not in the browser, send `max-age=0, s-maxage=60`, and then count clicks from edge logs, because your servers no longer see them all. Where the CDN supports it, a separate `CDN-Cache-Control: max-age=60` beside `Cache-Control: no-store` says the same thing more clearly ([AlgoMaster lesson](https://algomaster.io/learn/system-design-interviews/design-url-shortener), November 2026).
 
 **Deep dive 3: hot links.** One link in an advert can get 500k requests/s, all on one key. Serve from the edge with a 30-60 s TTL; in the service keep a small in-process cache with request coalescing, so each server asks the shared cache once per TTL. Cache "not found" too, briefly, because scanners probe random codes. A Bloom filter of valid codes (12B x 9.6 bits = 14 GB) is an option, but negative caching is usually enough. If you do put a filter in front, add a new code to it *before* you return the link: a lagging filter answers 404 for a valid one.
 
@@ -91,7 +91,7 @@ The opposite pattern matters as much: if most links are opened once, caching eac
 
 **Deep dive 4: click analytics.** Do not update a counter in the link row on each redirect; that turns a read path into a hot write. Emit an event to a log asynchronously, aggregate per minute, and write totals. Losing a few events when a server dies is acceptable for marketing counts, not for billing.
 
-**Expiry.** Check `expires_at` on read (correctness), and use the store's TTL or a sweeper for space. Never reuse a code: old copies live in emails and printed material.
+**Expiry.** Check `expires_at` on read (correctness), and use the store's TTL or a sweeper for space. Every cache, the edge included, must hold a link for `min(normal TTL, expires_at - now)`, or it outlives its own expiry. Never reuse a code: old copies live in emails and printed material.
 
 **Abuse.** Shorteners hide phishing. Check targets against a reputation list at creation and again later, because content changes. Block private and internal addresses if you fetch previews (server-side request forgery). Add a quota per account, an interstitial for suspicious links, and fast takedown (purge the edge).
 
@@ -101,7 +101,7 @@ The opposite pattern matters as much: if most links are opened once, caching eac
 
 | Failure | Effect | Response |
 |---|---|---|
-| Cache cluster lost | 19k reads/s reach the store | Size the store for the full peak; coalesce |
+| Cache cluster lost | 19k reads/s reach the store. At a 95% hit rate that is 20 times its normal load, not merely "slower" | Size the store for the full peak, or admit misses at a fixed rate and refuse the rest; coalesce |
 | Store partition lost | A share of links fail | Three replicas across zones; edge serves stale |
 | Creation service lost | No new links | Redirects unaffected because the paths are separate |
 

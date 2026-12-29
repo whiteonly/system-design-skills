@@ -30,6 +30,8 @@ One billion keys at 1%: 9.6 × 10⁹ bits = 1.2 GB. Each further factor of ten i
 
 Uses: skipping SSTables ([storage-engines.md](storage-engines.md#sstable-anatomy)), blocking lookups for keys that do not exist (cache penetration), semi-join pushdown, crawl deduplication.
 
+Two more, from a 2026 [Bloom filter lesson](https://algomaster.io/learn/system-design/bloom-filters). A CDN (it names Akamai) stores an object only on its *second* request, using a filter of recently seen keys, so that one-time requests do not push out popular content. And servers can each fill a filter and OR the bit arrays, which equals one filter of all their items if size and hashes match. The first use needs rotation, because the filter only fills up: keep a current and a previous one, and check both.
+
 What it saves: with 5 SSTables and an absent key, 5 disk reads become 5 × 0.01 = 0.05 on average.
 
 Practical points:
@@ -38,7 +40,14 @@ Practical points:
 - **Counting filters** replace each bit with a small counter, raised on insert and lowered on delete. Two traps: deleting a key that was never inserted lowers other keys' counters and creates false *negatives*, and a counter that reaches its maximum must stay there rather than wrap.
 - **Scalable filters** exist because a full filter cannot be rehashed: the keys are gone. A larger layer is stacked on top and lookups check every layer. The error rates of the layers add up, so each new one needs a stricter target than the last (for example half).
 - **Under concurrency**, a filter split into shards with one lock each lets writers proceed in parallel ("striped"). Setting bits with atomic OR avoids locks altogether.
-- Two hashes suffice: `h_i = h1 + i × h2`.
+- Two hashes suffice: `h_i = h1 + i × h2`, but they must be **independent and wide**. The sample code in the lesson above takes both from 32-bit FNV-1a: h1 from the key, h2 from the key plus `#`. FNV works byte by byte, so h2 is a fixed function of h1, and only 2³² different bit patterns exist. An absent key whose h1 equals that of any stored key is always a false positive, whatever the filter size. For well-spread hashes that adds a floor of 1 − e^(−n/2³²):
+
+  | Items | 1 M | 10 M | 100 M | 1 billion |
+  |---|---|---|---|---|
+  | False positives from this alone | 0.02% | 0.23% | 2.3% | 21% |
+
+  So a "1%" filter for the lesson's own billion usernames would miss its target about twentyfold. Its Java and C++ versions also keep the bit count in a 32-bit `int`, which ends near 224 million items at 1%. Take both halves of one 128-bit hash (Murmur3, xxHash3) and use 64-bit sizes.
+- A filter in front of a uniqueness check is always slightly old. "Absent" may be shown to the user as "available", but the unique constraint decides at insert.
 - **Blocked** Bloom filters confine all bits to one cache line, costing slightly more space for one memory access.
 - No use for range queries, except prefix filters.
 - A false positive must only cost extra work. Never let one *deny* something, such as "username taken" or "email already sent", without an exact check.

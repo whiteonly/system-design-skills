@@ -51,7 +51,7 @@ Sharding users by the first letter of the surname, a common textbook example, is
 ### Hash
 Use a stable, well-mixed function (xxHash, Murmur3, a truncated cryptographic hash), specified byte for byte. Do not use a language's built-in `hash()`: Python randomizes it per process for strings, and others change between versions.
 
-Never `hash(key) % servers`. Growing 10 to 11 servers would move about 91% of keys. Use one of:
+Never `hash(key) % servers`. Growing 10 to 11 servers would move about 91% of keys, and 4 to 5 about 80% ([sharding lesson, 2026](https://algomaster.io/learn/system-design/sharding)). Doubling is the exception: from 4 to 8, half the keys move, and shard *i* splits only into *i* and *i + 4*. That is why doubling by promoting a follower works ([resharding.md](resharding.md)). It also forces you to buy capacity in steps of two. Use one of:
 - **Fixed logical buckets (virtual buckets)**: `bucket = hash(key) % 1024`, and a small table maps bucket → server. Growing moves whole buckets. Redis Cluster does this with 16,384 slots. This is the best default for databases.
 - **Consistent hashing** for peer-to-peer stores and caches: [consistent-hashing.md](consistent-hashing.md).
 - **Hash ranges**: split the 64-bit hash space into intervals that can be halved (Vitess, DynamoDB).
@@ -133,6 +133,15 @@ CREATE TABLE events_2026_12 PARTITION OF events
 ALTER TABLE events DETACH PARTITION events_2025_12 CONCURRENTLY; -- then archive and drop
 ```
 Gains: dropping a month takes moments, where deleting 100 million rows takes hours and leaves bloat; vacuum works on smaller pieces; the current index stays in memory. Conditions: queries must filter on the partition column or every partition is probed, and uniqueness holds only with that column included. Create future partitions automatically and alert when fewer than two exist, since a missing one fails inserts at midnight. Keep to hundreds of partitions, not tens of thousands.
+
+**Granularity.** Let the most common time window touch a handful of partitions. For "the last 7 days", daily partitions mean about 7 and hourly ones about 168, with almost no gain in rows skipped ([2026 lesson on partitioning](https://algomaster.io/learn/system-design/database-partitioning)). Then check the total: two years are 730 daily partitions, 104 weekly or 24 monthly. If window and total disagree, choose the coarser size and let an index do the rest.
+
+Three details that cause trouble in Postgres:
+- **Default partition.** It stops inserts from failing when a partition is missing. But creating the missing one then has to scan the default under a lock, and fails if matching rows are already there. `DETACH ... CONCURRENTLY` is not allowed while a default exists. Prefer creating partitions early; if you keep a default, alert on its first row.
+- **Time zone.** Bounds on a `timestamptz` column are read in the time zone of the session that runs the DDL. Write `'2026-12-01 00:00+00'`, or a job run from a laptop makes gaps or overlaps.
+- **Locks.** `DETACH` without `CONCURRENTLY` takes an exclusive lock on the parent table, and while it waits behind a long query, everything after it waits too. Set `lock_timeout`.
+
+> Source correction: the lesson retires old logs with the plain, blocking `DETACH`. It also says that a closed partition needs only one backup. That holds for per-table dumps; a physical base backup copies every partition each time.
 
 ## Hot shards
 

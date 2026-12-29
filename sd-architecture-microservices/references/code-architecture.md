@@ -17,6 +17,21 @@ Source corrections: 2-tier does not mean that business logic is absent; it lives
 
 2-tier costs worth naming: database credentials on clients, one connection per client, and no way to change rules without shipping clients.
 
+### Thin or thick client
+
+Client and server are *roles* in one call, not machines: a payment service is the server for orders and the client of fraud checks ([client-server lesson, 2026](https://algomaster.io/learn/system-design/client-server-architecture)). How much logic to put on the user's side:
+
+| | Thin (server-rendered) | Thick (single-page or native app) |
+|---|---|---|
+| Change a rule | One deploy | Old versions live on for months, so the API must serve them |
+| Feel | A round trip per action | Instant for local actions |
+| Offline | No | Possible, with sync and conflicts to solve |
+| Weak point | Latency | Two copies of the rules drift apart |
+
+Whatever the choice, **the client proposes and the server decides**. Accept `{product, quantity}`, never a price; recheck permission on each call; ship no secrets in an app, since they can be extracted. Rules may be repeated on the client for quick feedback only.
+
+A chatty screen is the common failure: five calls in sequence at 250 ms are 1.25 s before anything useful appears. Give the screen one aggregated endpoint, or run the calls in parallel.
+
 **Tier sizing**: three tiers in series at 99.95% each give 0.9995³ = 99.85%. Each additional synchronous tier costs around 0.5-1 ms same-zone. Placing tiers in different zones costs more latency and, on many clouds, transfer fees.
 
 **Security**: put the data tier in a private subnet and permit only the app tier's identity. A tier boundary acts as a control only if it authenticates and authorizes; mere position does not.

@@ -58,6 +58,9 @@ Load: 10,000 instances with a 30 s heartbeat = 333 renewals/s, all day, for info
 
 - **Self-registration**: instance registers, renews a lease, deregisters on shutdown. Simple, but a library in each service, and crash cleanup depends on TTL.
 - **Third-party**: platform watches instances and updates the registry. Kubernetes does this: kubelet reports readiness, a controller writes EndpointSlices. Preferred.
+- **Configuration management** (Ansible, Puppet) can write entries too, but only as often as it runs, so use it for hosts that seldom change.
+
+**Keep the version out of the service name.** A [general guide (2024)](https://blog.algomaster.io/p/service-discovery-in-distributed-systems) suggests names such as `payment-service-v1`. Then each release changes the name every caller uses, and a gradual shift between versions is impossible. Use one stable name, with the version as a tag or label for routing. A version in the name fits only a breaking API that will run beside the old one for a long time.
 
 ```json
 { "service": {

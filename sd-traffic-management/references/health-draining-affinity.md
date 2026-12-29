@@ -22,7 +22,7 @@ False positives: with independent 1% probe loss, threshold 3 gives a false eject
 
 - **Liveness**: should this process be restarted? Never include dependencies.
 - **Readiness**: should this instance get traffic? Include only things local to the instance: warmed caches, loaded config, open listeners, a full worker queue.
-- **Deep checks** of shared dependencies are dangerous at the balancer. If every instance checks the same database and it blips, all instances go unhealthy at once and a partial slowdown becomes a total outage. Report dependency state on a separate endpoint for alerting.
+- **Deep checks** of shared dependencies are dangerous at the balancer. If every instance checks the same database and it blips, all instances go unhealthy at once and a partial slowdown becomes a total outage. Report dependency state on a separate endpoint for alerting. Tutorials still recommend a `/health` that verifies the database; use that for a dashboard, not for the balancer.
 
 Three probe mistakes, all described in HAProxy's [2008 architecture guide](http://www.haproxy.org/download/1.2/doc/architecture.txt) and still made:
 
@@ -70,6 +70,8 @@ AWS ALB offers anomaly mitigation on the weighted-random algorithm, comparing ea
 Goal: no request sees an error because an instance left. The hard part is that "stop sending" and "stop serving" happen on different machines.
 
 "Healthy" and "accepting new clients" are therefore two separate answers. The old HAProxy trick was two ports onto the same app: closing the first stopped new sessions, and the second kept users with a cookie on the server until they left. Today that is a `drain` state or a deregistration delay. Check that yours keeps *sticky* sessions on the draining server, not only open connections.
+
+Draining is for a *planned* exit. A backend that has died or hangs will not finish its work, so waiting 30 s for it only makes clients wait. On a hard failure close its connections at once, so that callers can retry (HAProxy: `on-marked-down shutdown-sessions`). Drain when a server reports itself unready but still answers.
 
 Correct order:
 1. Instance starts failing readiness, or the deployer deregisters it. **It keeps serving.**

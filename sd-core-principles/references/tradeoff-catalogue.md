@@ -2,7 +2,7 @@
 
 A lookup table: find the pair, answer the deciding question with a number, then open the named skill. How to reason about a trade-off, with worked cases, is in [tradeoffs-and-principles.md](tradeoffs-and-principles.md).
 
-The choice of pairs follows the list [50 System Design Tradeoffs (2026)](https://newsletter.systemdesign.one/p/system-design-tradeoffs). That list ends most entries with "use A when A matters". The deciding questions and traps here are ours, since that is the part you need.
+The choice of pairs follows the list [50 System Design Tradeoffs (2026)](https://newsletter.systemdesign.one/p/system-design-tradeoffs). That list ends most entries with "use A when A matters". The deciding questions and traps here are ours, since that is the part you need. A shorter [list of 15 (2024)](https://blog.algomaster.io/p/system-design-top-15-trade-offs) gives an everyday example for each pair, useful for teaching; two of its cache examples are corrected below.
 
 ## Speed and capacity
 
@@ -31,6 +31,11 @@ The choice of pairs follows the list [50 System Design Tradeoffs (2026)](https:/
 | Replicate vs shard | Are you short of reads or of writes and space? | Replicas add no write capacity | `sd-data-scaling` |
 | Events vs current state | Who will ask "how did it get here"? | Old event formats must stay readable for ever | `sd-messaging-events` |
 | One model vs CQRS | Do reads and writes need different *shapes*, not only different volume? | A replica or a view would have been enough | `sd-messaging-events` |
+| Write-through vs write-back cache | May an acknowledged write be lost with the cache? | Choosing write-through to speed up writes | `sd-caching` |
+
+**Source corrections** to the list of 15:
+- It recommends write-through caching for write-heavy work. Every write then pays for both cache and database, so it helps *reads after writes*. For heavy writes, write around the cache, or write back and accept a loss window.
+- It says write-through prevents overbooking of tickets. A cache mode cannot. Two buyers can both read "1 left" before either writes. You need an atomic condition where the truth lives: `UPDATE ... SET left = left - 1 WHERE id = ? AND left > 0`, or a unique (event, seat) row.
 
 ## Consistency and replication
 
@@ -86,7 +91,7 @@ The choice of pairs follows the list [50 System Design Tradeoffs (2026)](https:/
 
 ## Concept checklist: where each topic lives
 
-For self-study or to check that a design review forgot nothing. The items come mostly from the contents of a three-part list of 114 concepts (2026): [part 1](https://newsletter.systemdesign.one/p/system-design-concepts), [part 2](https://newsletter.systemdesign.one/p/system-design-core-concepts), [part 3](https://newsletter.systemdesign.one/p/system-design-fundamentals). Only the opening entries are public there; the depth is in these skills.
+For self-study or to check that a design review forgot nothing. The items come mostly from the contents of a three-part list of 114 concepts (2026): [part 1](https://newsletter.systemdesign.one/p/system-design-concepts), [part 2](https://newsletter.systemdesign.one/p/system-design-core-concepts), [part 3](https://newsletter.systemdesign.one/p/system-design-fundamentals). Only the opening entries are public there; the depth is in these skills. A free one-page tour for beginners is [30 concepts (2025)](https://blog.algomaster.io/p/30-system-design-concepts). Skip its labels of MySQL as CP and Cassandra as AP: the answer depends on the configuration and the operation, and a single MySQL server is not a distributed system at all.
 
 | Skill | Concepts |
 |---|---|

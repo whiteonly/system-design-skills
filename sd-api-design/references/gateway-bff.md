@@ -42,6 +42,21 @@ Step 7's stripping is essential: if a client can send `X-User-Id` through, it ca
 
 Every rule in a shared gateway needs the gateway team to change it. When teams queue for gateway changes, you have rebuilt the enterprise service bus. Let teams own their route config as code in their own repos, validated in CI.
 
+### A gateway that does too much
+
+A [2024 walkthrough](https://blog.algomaster.io/p/what-is-an-api-gateway) follows "Place order" in a food app through eight gateway steps, with sample code. The order of steps is a useful picture. Several of them are mistakes seen in real gateways:
+
+| In the walkthrough | What goes wrong | Instead |
+|---|---|---|
+| The gateway coordinates order, stock, payment and delivery services | payment succeeds, driver assignment fails, and a stateless proxy is left with half an order and no record | forward to the order service, which runs a saga (`sd-consistency-transactions`) |
+| It calls a geocoding API to turn the address into coordinates | domain logic and a third party's outages now sit in front of every route | do it in the order or delivery service |
+| It sends each token to an identity provider | one remote call per request, and its outage is yours | check the signature locally with cached keys; call out only for opaque tokens, cached briefly |
+| Rate limit by `INCR`, then `EXPIRE` when the count is 1 | if the process dies between the two, the key never expires: once over the limit, that user is blocked for good | one atomic step: a Lua script, or `SET key 0 EX 60 NX` before `INCR` in one `MULTI` |
+| The same fixed 60 s window, 10 per minute | 10 at 0:59 and 10 at 1:00 are 20 in a second or two | sliding window or token bucket (`sd-reliability`) |
+| It forwards the incoming headers as they are | a client can supply its own `X-User-Id`, and `Host` is wrong for the backend | remove, then set (step 7 above) |
+| It reads the content type without checking that it exists | a missing header becomes a crash and a 500 | 415 for a missing or unsupported type |
+| It caches the response under the order ID | the next caller who knows the ID gets it with no ownership check | cache only shared data, or put the user in the key |
+
 ## API gateway use cases
 
 - **Edge for microservices**: one hostname and auth model over many services.

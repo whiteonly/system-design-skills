@@ -97,7 +97,7 @@ Traps:
 - `max_fails=1 fail_timeout=10s` by default: one error removes a server for 10 s. A group with a single server is never marked down.
 - `proxy_next_upstream` does not retry POST, PATCH or LOCK once sent, unless `non_idempotent` is set. Leave it off.
 - `proxy_set_header` in a `location` drops all inherited ones.
-- `ip_hash` uses only the first three octets of IPv4, so a whole /24 lands on one server.
+- `ip_hash` uses only the first three octets of IPv4, so a whole /24 lands on one server. Behind a CDN or another balancer it hashes *that* proxy's address, and a few servers take everything. Set `real_ip` first, or hash a user or session ID with `hash ... consistent`.
 - Now open source according to current docs: `sticky` and `drain` (1.29.6), `least_time` (1.31.0). `slow_start` and active checks remain commercial.
 
 ## HAProxy

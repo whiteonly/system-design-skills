@@ -85,6 +85,26 @@ def jump(key: int, buckets: int) -> int:              # Lamping and Veach
 ```
 Pass a well-mixed integer to `jump`. Hash a stable node *name*, not an IP that changes on redeploy.
 
+**Hash quality decides the balance.** Short 32-bit hashes made for hash tables spread similar names poorly. With FNV-1a, `node#1` and `node#2` land close together, because only the last byte differs. Simulated for this file with 10 nodes and three naming styles, largest share of the ring ÷ mean:
+
+| Points per node | FNV-1a, 32 bit | Same, plus a final mixing step | MD5, first 32 bits |
+|---|---|---|---|
+| 100 | 1.61-1.76 | 1.12-1.21 | 1.12-1.24 |
+| 1,000 | 1.17-1.30 | 1.04-1.05 | 1.02-1.06 |
+
+So at 100 points FNV gave one node 60-75% too much, and more points repair it only slowly. This matters because a 2026 [consistent hashing lesson](https://algomaster.io/learn/system-design/consistent-hashing) uses FNV-1a in its sample code. It does say to take Murmur or xxHash in production; follow that.
+
+**Reviewing a ring you found online.** The [Java](https://github.com/ashishps1/awesome-system-design-resources/tree/main/implementations/java/consistent_hashing) and [Python](https://github.com/ashishps1/awesome-system-design-resources/tree/main/implementations/python/consistent_hashing) examples in the repository that links this lesson are fine for learning the lookup. Check these points before reusing them, or any similar class (the code was read, not run):
+
+| Point | What happens there |
+|---|---|
+| Adding a node twice | Python inserts its points into the sorted list again, but removal deletes only one copy. Lookups that later reach a leftover point raise `KeyError`. A health check that re-adds a node is enough to start it. Return early if the node is known |
+| Two nodes on one point | Java keeps 32-bit positions. The later node overwrites the earlier, and removing either deletes the point for both. With 100 nodes × 1,000 points expect about one such pair. Use 64 bits, and on removal check who owns the point. The lesson's own code has the same gap |
+| Too few points | Both demos use 3 per node. For 6 nodes with 3 points, the largest share was 1.75 times the mean in the median of 2,000 simulated rings |
+| Threads | Neither locks. A lookup during a change can see half a node, or fail. Swap an immutable copy, as described below |
+| Text encoding | Java calls `getBytes()` without a charset, which before Java 18 depends on the machine. Name UTF-8, or two clients can disagree on non-ASCII keys |
+| Names | `numReplicas` counts virtual nodes, not copies of the data. Neither class can return a list of replica nodes |
+
 **Changing members while serving.** The introduction linked above keeps the ring in a balanced tree behind a readers-writer lock. Membership changes are rare and lookups constant, so a better default is what this class allows: build a new sorted array off to the side and swap one reference. Readers never lock and never see half a change.
 
 **Multi-probe**, in the table below, reverses virtual nodes: one point per node, and the *key* is hashed k times; whichever probe lands closest to a node point wins. Memory drops from N·V to N points, and each lookup costs k searches.
@@ -123,6 +143,7 @@ Name clash: Booking's [article on the hashing trick](https://booking.ai/dont-be-
 | Symptom | Cause | Fix |
 |---|---|---|
 | Two clients send the same key to different nodes | Different member lists, hash, V, or byte encoding | One library with test vectors; membership from one source |
+| Uneven ring despite 100 or more points per node | Weak 32-bit hash on similar names | 64-bit hash with good mixing; measure the shares |
 | Miss storm after a deploy | Node names changed | Stable logical names |
 | Flapping node moves data back and forth | Membership follows health checks | Separate "temporarily down" (skip) from "removed" (reassign) |
 | Neighbour overload after a failure | Few vnodes | More vnodes or bounded load |

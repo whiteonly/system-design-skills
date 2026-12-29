@@ -20,7 +20,7 @@ Source correction: one source puts a "reasonable amount of time" into CAP availa
 
 ## Availability in numbers
 
-`A = uptime / (uptime + downtime) = MTTF / (MTTF + MTTR)`. For request-driven services use `good requests / valid requests`.
+`A = uptime / (uptime + downtime) = MTTF / (MTTF + MTTR)`. For request-driven services use `good requests / valid requests`. Uptime of the whole site can look fine while checkout is down, so measure per user operation ([availability lesson, 2026](https://algomaster.io/learn/system-design/availability)).
 
 | Target | Per year | Per 30 days | Per week | What it takes |
 |---|---|---|---|---|
@@ -34,6 +34,10 @@ Source correction: one source puts a "reasonable amount of time" into CAP availa
 Source correction: published "nines" tables often mix 30-day and 30.44-day months in different rows (43.2 against 43.8 minutes for three nines). Say which window you mean; an SLO over a rolling 28 or 30 days avoids the problem.
 
 **Which mean time?** MTTF is time from start to failure. MTBF is used in two ways: working time between failures, where `A = MTBF / (MTBF + MTTR)`, or time from one failure to the next, where `A = (MTBF - MTTR) / MTBF`. For 1,000 h of work and 1 h of repair both give 99.9%, but only with the matching definition. A [2026 overview](https://newsletter.systemdesign.one/p/what-is-high-availability) (public part) lists detection time (MTTD) and repair time as separate metrics, which exposes a common slip: if your MTTR clock starts when the alert fires, add MTTD, since users were down for both.
+
+**Fleet arithmetic.** With n similar machines and independent failures, *some* machine fails every `MTBF / n`. 100 servers at 2,000 h each: one every 20 h ([reliability lesson, 2026](https://algomaster.io/learn/system-design/reliability)). Even at 3 years each (26,280 h), 10,000 servers lose one every 2.6 h. So above some size, handling a dead node must be routine and need no human.
+
+**Error rate does not see wrong answers.** An order placed twice is two successful requests. Pair the error rate with correctness checks that run on the data: duplicates per customer and minute, orders without payment, totals that do not add up.
 
 **What the target implies about people.** Paging, waking, logging in and diagnosing rarely takes under 15-30 minutes. At 99.99%, one such incident uses 3.5 to 7 months of budget. Four nines therefore means automated recovery, not better on-call.
 

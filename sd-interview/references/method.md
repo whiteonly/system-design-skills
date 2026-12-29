@@ -16,6 +16,17 @@ There is no reference answer. [Palantir's guide](https://web.archive.org/web/202
 
 The candidate is expected to drive. Silence from the interviewer usually means "continue", not "wrong".
 
+**Which kind of question is it?** One plan does not fit all. The [AlgoMaster introduction](https://algomaster.io/learn/system-design-interviews/introduction) (May 2026) names six kinds; the advice for each is ours:
+
+| Kind | Example | Where the time goes |
+|---|---|---|
+| Whole product | News feed, chat | Cut scope hard, then one or two deep dives |
+| One component | Rate limiter, key-value store | Guarantees and failure first; hardly any API or user story |
+| Data pipeline | Click counting, crawler | Data flow, late and repeated events, replay |
+| API | Public payments API | Resources, errors, idempotency, versions, limits |
+| Classes | Parking lot | Responsibilities, state, concurrency (`object-oriented-design.md`) |
+| Scale something that exists | "Our database is full" | Ask for measurements, find the limit, migrate without downtime |
+
 ## The loop and a time budget
 
 Plan for 40 working minutes in a 45-minute slot and 50 in a 60-minute slot.
@@ -39,9 +50,10 @@ Order matters less than coverage. A much-read [seven-step version](https://hacke
 |---|---|---|---|---|---|
 | [AWS interviewer's framework](https://newsletter.systemdesign.one/p/how-to-prepare-for-system-design-interview) (Jama, 2026) | 5 | 10 | 15 | inside the diagram phase | 5 + 5 |
 | [Seven ways to fail](https://newsletter.systemdesign.one/p/design-system-newsletter) (2023) | 5 | inside the diagram phase | 10 | 15 | 5 |
+| [AlgoMaster framework](https://algomaster.io/learn/system-design-interviews/answering-framework) (June 2026) | 5-6 + 3-4 for estimates | API 3-4 before the diagram, tables 4-5 after it | 7-8 | 15-16 | 2 |
 | This file, 45 min | 5 + 3 for estimates | 5 | 9 | 15 | 3 |
 
-They agree on five minutes of requirements and on keeping time for checking the result. Jama puts the most time into the architecture and discusses caching, asynchronous work and consistency while drawing. That works if you go deep *as you draw*. If you tend to add boxes instead, use a separate deep-dive phase.
+They agree on five minutes of requirements and on keeping time for checking the result. Jama puts the most time into the architecture and discusses caching, asynchronous work and consistency while drawing. That works if you go deep *as you draw*. If you tend to add boxes instead, use a separate deep-dive phase. AlgoMaster draws first and designs the tables from the finished diagram. That suits people who think in flows, but check the keys at once, because a store chosen by habit is the usual victim.
 
 **Checkpoints.** Jama failed an Amazon round in 2021 after drawing at once, without confirming anything, while the interviewer smiled. Friendly silence is not agreement. Ask one short question at the end of each phase: "Is this the right scope?", "Does this data model fit what you had in mind?", "Which failure would you like to explore?" The 2023 post adds: ask *whether* capacity numbers are wanted before spending minutes on them. If the answer is no, still say the one number that decides the design.
 
@@ -84,6 +96,7 @@ Compute only numbers that select between designs. Before each one, say what it w
 - Any write that creates something or moves money carries an idempotency key.
 - Lists use cursors, not offsets, when items are inserted at the head. (`sd-api-design`)
 - For each entity: primary key, partition key, secondary access paths, rough row size.
+- Prove the keys with a two-column list: every query from the requirements, and the key or index that serves it. A row that needs a scan or a join over shards means the schema is not finished.
 - Then choose the store from the access path. "Key lookup, no joins, 12 billion rows" is an argument for a key-value store. "NoSQL scales better" is not. (`sd-databases`)
 
 ## High-level design

@@ -107,7 +107,7 @@ Requirement 5 conflicts with retry topics. Options are listed in `failure-handli
 
 **Better than relying on arrival order:** put a per-entity version in each event, and let consumers defend themselves:
 
-- *Last write wins by version*: ignore anything older. Right for state-carrying events.
+- *Last write wins by version*: ignore anything older. Right for state-carrying events. The usual advice, that after version 5 a late version 4 can be dropped ([pub/sub lesson, 2026](https://algomaster.io/learn/system-design/pub-sub)), holds only there. If 4 says "address changed" and 5 says "item added", dropping 4 loses the address. For such partial events use the next option.
 - *Gap detection*: got 7 after 5, so hold 7, fetch the current state, or wait briefly.
 - *Commutative operations*: counters and sets do not care.
 

@@ -34,6 +34,8 @@ Each node can do C operations/s. All W writes are replayed everywhere, so a foll
 
 With C = 10,000 and R = 40,000: W = 2,000 needs 5 followers; W = 8,000 needs 20. As W nears C, no number of followers helps: shard. (Row-based replay is usually cheaper than the original statement, so measure your own replay cost.) Add one follower as failover headroom.
 
+**Size for the day after a failure.** Take 50,000 reads/s and 1,000 writes/s, the figures of a 2026 [replication lesson](https://algomaster.io/learn/system-design/database-replication), which gives five followers 10,000 reads each. With C = 13,000 each node carries 11,000 operations, or 85%. Lose one follower, or promote one, and the other four carry 12,500 + 1,000 = 13,500, which is 104%. The failover then causes the next outage. With six followers the same loss leaves five at 11,000.
+
 ### Log formats
 
 | Format | Sends | Good | Bad |

@@ -1,6 +1,6 @@
-# Sources (101 links)
+# Sources (112 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-101
 
@@ -168,3 +168,27 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 - [Hinted Handoff](https://systemdesign.one/hinted-handoff/)
 - [What Is High Availability](https://newsletter.systemdesign.one/p/what-is-high-availability) (public part only)
 - [Rate Limiting Strategies Explained](https://newsletter.systemdesign.one/p/rate-limiting)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### Core Concepts
+
+- [Availability](https://algomaster.io/learn/system-design/availability)
+- [Reliability](https://algomaster.io/learn/system-design/reliability)
+- [SPOF](https://algomaster.io/learn/system-design/single-point-of-failure-spof)
+- [Failover](https://www.druva.com/glossary/what-is-a-failover-definition-and-related-faqs)
+- [Fault Tolerance](https://www.cockroachlabs.com/blog/what-is-fault-tolerance/)
+
+### API Fundamentals
+
+- [Idempotency](https://algomaster.io/learn/system-design/idempotency)
+- [Rate limiting](https://blog.algomaster.io/p/rate-limiting-algorithms-explained-with-code)
+
+### Distributed System and Microservices
+
+- [HeartBeats](https://blog.algomaster.io/p/heartbeats-in-distributed-systems)
+- [Gossip Protocol](http://highscalability.com/blog/2023/7/16/gossip-protocol-explained.html)
+- [Circuit Breaker](https://medium.com/geekculture/design-patterns-for-microservices-circuit-breaker-pattern-276249ffab33)
+- [Disaster Recovery](https://cloud.google.com/learn/what-is-disaster-recovery)

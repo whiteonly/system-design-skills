@@ -8,6 +8,12 @@ You gain one round trip per screen, precise field usage data, strong types and i
 
 *Source corrections:* the sources disagree on whether complexity lands on client or server; it lands mostly on the server and platform. One lists "over-fetching by design" as a drawback: the client response is exact, but the server may still over-fetch *behind* resolvers. One describes subscriptions as notices about schema modifications; they deliver **data** events.
 
+More claims to correct, from a [REST vs GraphQL comparison (2025)](https://blog.algomaster.io/p/rest-vs-graphql) that is otherwise a fair overview:
+- *GraphQL solves the N+1 problem.* It removes N+1 *round trips from the client*. The same fan-out moves to the server's resolvers, where you must batch it (next sections).
+- *It avoids versioning.* Adding fields is safe in REST too. Removing or changing one breaks clients in both. What GraphQL adds is knowing which clients still ask for a field.
+- *Choose it for real-time updates.* Subscriptions still run over WebSocket or SSE and bring the same work. Need for live data alone is no reason to adopt a graph.
+- *Rate limits, depth limits and cost analysis protect the database.* Only with bounded lists. Its sample schema returns `posts: [Post!]` with no `first` argument, so a shallow query can still read a whole table.
+
 GraphQL replaces neither REST nor your services. It usually sits in front of them.
 
 ## Schema design

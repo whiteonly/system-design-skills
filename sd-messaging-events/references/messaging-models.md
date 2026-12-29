@@ -15,6 +15,8 @@ A queue between two components buys four separate things. Name the one you need,
 
 A queue does not add capacity. If average arrival rate exceeds average service rate, it turns an immediate failure into a delayed and larger one.
 
+**"It drains in a few minutes" needs a calculation.** A 2026 [message queue lesson](https://algomaster.io/learn/system-design/message-queues) uses a flash sale: orders jump from 100/s to 5,000/s for ten minutes, and fulfilment handles 1,000/s. The backlog grows by 4,000/s to 2.4 million. The last order of the peak waits 2.4 M / 1,000 = 40 minutes, and the queue is empty after 2.4 M / (1,000 − 100) ≈ 44 minutes. The lesson speaks of fulfilment "a few minutes later". To keep the longest wait at 5 minutes, solve for the rate: 3 M orders arrive in 600 s and must be done by 900 s, so just over 3,300/s.
+
 Costs: the caller no longer learns about failure, reads after writes become stale, duplicates and reordering appear, and debugging needs a correlation ID that crosses the broker.
 
 **One line or many?** A supermarket is a fair picture of a queue ([January 2026 introduction](https://newsletter.systemdesign.one/p/what-is-a-message-queue), free part only): the line absorbs the rush, "next!" is the acknowledgement, and the express lane is a priority queue. The picture also shows a choice that matters more than it seems. A line per cashier is a partitioned log; one line feeding all cashiers is a shared work queue. With random arrivals and service times and 80% utilisation:

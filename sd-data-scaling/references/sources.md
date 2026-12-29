@@ -1,6 +1,6 @@
-# Sources (96 links)
+# Sources (101 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-primer
 
@@ -165,3 +165,21 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 ### System design fundamentals
 
 - [Consistent Hashing](https://systemdesign.one/consistent-hashing-explained/)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### Core Concepts
+
+- [Consistent Hashing](https://algomaster.io/learn/system-design/consistent-hashing)
+
+### Database Fundamentals
+
+- [Database Partitioning](https://algomaster.io/learn/system-design/database-partitioning)
+- [Database Sharding](https://algomaster.io/learn/system-design/sharding)
+- [Database Replication](https://algomaster.io/learn/system-design/database-replication)
+
+### Asynchronous Communication
+
+- [Change Data Capture (CDC)](https://algomaster.io/learn/system-design/change-data-capture-cdc)

@@ -92,12 +92,12 @@ Load only what the question needs.
 | File | Read when |
 |---|---|
 | `references/availability-and-slos.md` | nines, serial/parallel maths, why redundancy underdelivers, SLI/SLO/SLA, error budget policy, durability |
-| `references/redundancy-and-failover.md` | single points of failure, N+1, active-active/passive, failover steps, split brain, cells, shuffle sharding |
+| `references/redundancy-and-failover.md` | single points of failure, what to survive (node, zone, region, provider), N+1, active-active/passive, failover steps, split brain, cells, shuffle sharding |
 | `references/failure-detection.md` | heartbeats, phi accrual, SWIM, gossip choice and sizing, leases and fencing, health probe design, gray failure, default timers |
 | `references/timeouts-and-retries.md` | choosing timeouts, deadlines, which errors to retry, backoff, jitter, retry budgets, hedging |
 | `references/circuit-breakers-and-bulkheads.md` | breaker code, tuning and scope, concurrency isolation, fallbacks |
 | `references/overload-control.md` | load shedding, adaptive concurrency, queue sizing, back pressure, degradation levels |
-| `references/rate-limiting.md` | all algorithms, Redis Lua, distributed designs, headers, rollout |
+| `references/rate-limiting.md` | all algorithms, bugs in common sample code, Redis Lua, distributed designs, headers, rollout |
 | `references/idempotency.md` | keys, schema, crash cases, consumers, "exactly once" |
 | `references/cascading-and-metastable-failure.md` | an outage that spreads or does not end; vulnerability check; recovery steps; simulation |
 | `references/disaster-recovery-and-multi-region.md` | RTO/RPO, strategies, backups, runbook, multi-region data patterns |

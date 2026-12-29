@@ -1,6 +1,6 @@
-# Sources (110 links)
+# Sources (111 links)
 
-Every link the eight source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
+Every link the nine source repos list for this topic, grouped as they group them. Availability was not checked, and some are old. Search this file by company or technology instead of reading it whole.
 
 ## system-design-101
 
@@ -161,3 +161,11 @@ Articles from The System Design Newsletter, fetched on 2026-12-27. "Public part 
 - [21 Frontend System Design Concepts for Software Engineers](https://newsletter.systemdesign.one/p/frontend-system-design)
 - [21 Git Commands](https://newsletter.systemdesign.one/p/commands-in-git)
 - [Stacked Diffs, Simply Explained](https://newsletter.systemdesign.one/p/stacked-diffs)
+
+## awesome-system-design-resources
+
+Links opened on 2026-12-29. A few repeat links listed above.
+
+### System Design Tradeoffs
+
+- [Concurrency vs Parallelism](https://blog.algomaster.io/p/concurrency-vs-parallelism)

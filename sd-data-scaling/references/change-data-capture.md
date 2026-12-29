@@ -52,6 +52,8 @@ ALTER TABLE orders REPLICA IDENTITY FULL;            -- only if you need full "b
 ```
 MySQL needs `binlog_format=ROW`, `binlog_row_image=FULL`, GTIDs, and `binlog_expire_logs_seconds` longer than the longest outage you want to survive (7 days is a sensible aim). Property names vary by Debezium version.
 
+**What `before` contains.** With Postgres's default replica identity (the primary key), `before` is empty on an ordinary update and holds only the key on a delete. Introductory examples, such as the pending-to-shipped order in this [2026 CDC lesson](https://algomaster.io/learn/system-design/change-data-capture-cdc), show the full old row. In Postgres that needs `REPLICA IDENTITY FULL`; in MySQL, the full row image. Decide by consumer: upserting sinks need only the key and `after`, while audit or "which field changed" needs both. A delete is by default followed by a second message with the same key and a null value, so that compaction can drop the key. A sink that parses every message must skip it.
+
 ## Snapshots and the handover
 
 A consumer needs existing rows and then changes, with no gap.

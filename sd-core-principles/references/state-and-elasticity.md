@@ -6,6 +6,8 @@ A tier is stateless when **any instance can serve any request and losing an inst
 
 What that buys: free load balancing, rolling deploys, spot instances, scale to demand, trivial failover. What it costs: a network read per request, and a harder job for the shared store. Statelessness does not remove the scaling problem, it moves it to the database, which is the hardest part to scale. Check that the database can take every state change you now send it ([when it cannot](#when-the-state-must-stay-with-the-compute)).
 
+**Ask it per tier, not per product.** A [comparison of the two styles (2025)](https://blog.algomaster.io/p/stateful-vs-stateless-architecture) files shopping carts, video watch history and chat under "stateful architecture", and at the same time calls a shared Redis session store a stateful pattern. Users of those products do have state, yet the application tier can still be stateless: with the cart in a shared store, any server can answer. The useful test is what is lost when you kill one instance. The article also names idempotent APIs as a stateless pattern; they are separate properties. A stateless handler can still charge a card twice.
+
 Hidden state that breaks the property:
 
 | Hidden state | Symptom | Fix |

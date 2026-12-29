@@ -1,8 +1,8 @@
 # Search, crawling, ranking and counting
 
-Designs: web crawler, search engine, query result cache, sales rank, top-K, trending topics, recommendations.
+Designs: web crawler, search engine, search autocomplete, query result cache, sales rank, top-K, trending topics, recommendations.
 
-Contents: [Crawler](#design-a-web-crawler) · [Search engine](#design-a-search-engine-like-google) · [Query cache](#design-a-query-result-cache-for-a-search-engine) · [Sales rank](#design-amazons-sales-rank-by-category) · [Top-K](#design-top-k-requests-in-a-time-window) · [Trending](#design-trending-topics) · [Recommendations](#design-a-recommendation-system)
+Contents: [Crawler](#design-a-web-crawler) · [Search engine](#design-a-search-engine-like-google) · [Autocomplete](#design-search-autocomplete) · [Query cache](#design-a-query-result-cache-for-a-search-engine) · [Sales rank](#design-amazons-sales-rank-by-category) · [Top-K](#design-top-k-requests-in-a-time-window) · [Trending](#design-trending-topics) · [Recommendations](#design-a-recommendation-system)
 
 ## Design a web crawler
 
@@ -83,7 +83,45 @@ online:  query -> cache -> understand (spelling, synonyms, intent) -> root -> le
 - *Fresh content.* A small real-time index beside the main one, merged at query time.
 - *Tail latency.* With 1,000 shards almost each query meets a slow leaf. Hedge to a replica after the p95, and return without the slowest 1%.
 
-**Bottlenecks.** Fan-out tail, memory for hot postings, index rollout (build immutable versions, swap atomically, keep the previous one). Watch: p99 by stage, share of partial results, zero-result rate, click position. **Follow-ups.** Autocomplete (a trie or sorted prefixes with precomputed top 10 per prefix, refreshed hourly), personalisation, spam. The original description: [Anatomy of a large-scale web search engine](http://infolab.stanford.edu/~backrub/google.html); depth in `sd-search-geo-bigdata`.
+**Bottlenecks.** Fan-out tail, memory for hot postings, index rollout (build immutable versions, swap atomically, keep the previous one). Watch: p99 by stage, share of partial results, zero-result rate, click position. **Follow-ups.** Autocomplete (next design), personalisation, spam. The original description: [Anatomy of a large-scale web search engine](http://infolab.stanford.edu/~backrub/google.html); depth in `sd-search-geo-bigdata`.
+
+## Design search autocomplete
+
+**Scope.** While someone types, return up to 5 popular queries that start with the text so far. Rank by recent popularity, hide offensive or private ones. Out: personalisation, spelling, results. Quality: under 100 ms at the client, new queries visible within 2 h, and typing must keep working when suggestions do not. The hard part is that the most expensive prefixes (one or two letters, millions of matches) are also the most requested.
+
+**Estimates.** Inputs from the [AlgoMaster lesson](https://algomaster.io/learn/system-design-interviews/design-search-autocomplete-system) (November 2026): 100M daily users x 10 searches = 1 billion searches a day, 11.6k/s.
+
+| Client | Requests per search | Average | Peak (3x) |
+|---|---|---|---|
+| Sends every keystroke of 20 characters | 20 | 231k/s | 694k/s |
+| Waits for a 150 ms pause | about 5 | 58k/s | 174k/s |
+
+So the cheapest fourfold saving is a timer in the browser. Index: 100M kept queries x 20 B = 2 GB of text. A plain trie could need 2 billion nodes; merging single-child chains caps it at two nodes per query, 200M x about 100 B = 20 GB. A server that loads the next version beside the current one needs about twice that.
+
+**Data model.** `query_scores(query PK, score, distinct_users)` in batch storage; a read-only snapshot `prefix node -> top query IDs` plus `query ID -> text`; a small `blocklist` and `trending` list. **API.** `GET /v1/suggest?q=how+to+t&limit=5`; an unknown prefix is `200` with an empty list. Normalise case and spaces in the *client* too, so that equal prefixes share one cache entry.
+
+**High-level design.**
+
+```
+read:  client (pause, cancel, cache) -> CDN -> suggest service -> in-memory snapshot + trending - blocklist
+write: search service -> log -> object storage -> hourly job: score, filter, build -> versioned snapshot -> servers swap
+```
+
+**Deep dives.**
+
+- *Why not `LIKE 'how to t%'`.* A B-tree finds the range quickly, but it is ordered by text, so the database must read and sort every match by popularity. Fine for a long prefix, hopeless for `s`. Compute the answer ahead: store the top list at each node, built from the leaves up by merging the children's lists.
+- *Store more than you show.* Keep the top 10-20 IDs for a list of 5. Otherwise each blocked entry leaves a hole that only the next build fills.
+- *Replace, do not update.* One search could change the list at each of its 20 prefixes. An immutable snapshot, swapped by one pointer, needs no locks, and the previous version is the rollback.
+- *Score with decay.* Each hour: `score = score x 0.9959 + searches this hour`. That factor halves a score in a week (0.5^(1/168)). Example: 100,000 searches four weeks ago now count 6,250, less than 20,000 made this week. One number per query is kept, no history. A fixed 30-day window would drop old events off a cliff.
+- *Filter before building.* Require a minimum number of *distinct users*, counted with HyperLogLog. That removes most of the tail, private text that one person typed, and one bot repeating itself. Then patterns for emails and phone numbers, a blocklist, a classifier.
+- *Take down one suggestion now.* A runtime blocklist reaches every server in seconds, but copies stay at the CDN under each prefix of that query. Purge all of them, for each `limit` in use. Browser copies cannot be purged, so their lifetime is your worst case.
+- *Minutes instead of hours.* A stream job compares the last 10 minutes with the normal rate, and publishes a few thousand trending queries that servers merge in memory. Its scores are on another scale, so reserve a slot for them. Send them through the same filters, since spammers will aim at the fast path.
+- *One copy or shards?* While 20 GB fits, give each server everything and add replicas. Later, split by prefix range with boundaries set by measured traffic, never by first letter. Hashing whole prefixes spreads load better but turns the trie into a key-value table (`sd-search-geo-bigdata`).
+- *Late answers.* The reply for `ca` can arrive after the one for `cat`. Drop any reply whose prefix is not what the box now contains.
+
+> Source correction: the lesson sends `max-age=300, s-maxage=900` and expects five minutes of browser caching. A CDN normally adds an `Age` header, and the browser counts it. A copy that has spent more than 300 s at the edge is already stale on arrival, so for two thirds of the edge lifetime the browser caches nothing. Make `s-maxage` the shorter one, or have the CDN reset the age.
+
+**Bottlenecks and failures.** Pipeline down: old suggestions, nobody notices for hours, so alert on snapshot age. Bad build: before publishing compare its size with the last one and test a list of known prefixes. New server: loading takes minutes, so keep spare capacity. Shard slow: short timeout and show nothing. **Watch** the loop: accepted suggestions become searches and keep themselves on top; count a chosen suggestion for less than a typed query. **Follow-ups.** Personal history merged on the device, other languages, suggestions of products or people with permissions (edge n-grams in a search engine instead).
 
 ## Design a query result cache for a search engine
 
